@@ -1,7 +1,7 @@
 /* Compare 16-pixel scanline spans; write only changed spans to video memory.
  * Palette changes invalidate the full shadow. 32-bit modes use word stores. */
 #define TILE 16
-static u8 shadow[MAX_W*MAX_H];
+static u8 shadow[FRAME_W*FRAME_H];
 static int last_theme=-1;
 static u32 frame_count,full_frames,last_pixels,last_video_bytes;
 static void flush_frame(void){

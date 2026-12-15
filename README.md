@@ -12,7 +12,7 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 ## Features
 
 - 1,474,560-byte bootable floppy image; two-stage BIOS loader and preemptive kernel multitasking.
-- F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
+- Widescreen VBE modes (1920×1080, 1600×900 or 1280×720 when advertised), with legacy 1280×1024/1024×768 fallback. F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
 - TajWrite, TajSheets, TajFiles, TajWeb, TajFetch, games, utilities, eight wallpapers and six themes.
 - Native IPv4, DHCP, DNS, HTTP and TLS 1.2 with BearSSL certificate verification; HTML via Hubbub, basic embedded CSS, baseline JPEG, PNG, GIF, BMP and gzip.
 - Clean TajWeb home page with bookmarks. Offline diagnostics remain available at `taj://images` and `taj://demo`.
@@ -28,7 +28,7 @@ The 16 MiB RAM and 9 MiB VRAM figures are based on user-reported VirtualBox test
 | --- | --- | --- |
 | Processor | 32-bit x86 with CPUID; exact oldest CPU unverified | One x86 CPU core; RDRAND for HTTPS |
 | RAM | 16 MiB (bootloader requirement; previously VM-tested) | 128 MiB |
-| Graphics | VBE linear framebuffer, 1024×768 or 1280×1024; 9 MiB VRAM previously VM-tested | VBoxVGA, 64 MiB VRAM, 3D off |
+| Graphics | VBE linear framebuffer, 1024×768 or 1280×1024 fallback; supported widescreen modes preferred; 9 MiB VRAM previously VM-tested | VBoxVGA, 64 MiB VRAM, 3D off |
 | Firmware | Legacy BIOS, bootable floppy or El Torito CD | Legacy BIOS, EFI off |
 | Boot storage | 1.44 MB floppy image or bootable ISO; no hard disk required | ISO plus dedicated data disk |
 | Persistent storage | Primary-master legacy ATA/IDE, 512-byte logical sectors, explicitly prepared 1 MiB data area | Separate disposable IDE virtual disk, or prepared MBR type DA partition |
@@ -52,7 +52,7 @@ USB drive: flashing erases the selected drive. Boot with Legacy BIOS/CSM and
 USB-HDD support. Native UEFI and Secure Boot are not supported. The loader
 uses BIOS EDD reads; this does not add a native USB driver to TajOS.
 The partition is a raw OS partition, not a mountable FAT filesystem.
-QEMU USB boot is covered by CI; physical machines are not yet verified.
+QEMU USB boot passed the full guest smoke test; physical machines are not yet verified. Widescreen and F11 changes are covered by guest framebuffer tests. VirtualBox host fullscreen is separate (Host+F); guest resolution is selected at boot, not dynamically resized.
 The existing release attachments are not automatically replaced by source updates.
 
 ### Persistent documents and spreadsheets

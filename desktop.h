@@ -15,7 +15,7 @@ static const u8 themes[THEMES][11][3]={
 static void apply_theme(void){for(int i=0;i<11;i++)for(int j=0;j<3;j++)palette[i][j]=themes[theme][i][j];for(int j=0;j<3;j++){palette[15][j]=palette[10][j];palette[16][j]=palette[1][j];palette[17][j]=palette[2][j];}}
 struct window {int x,y,visible,open,maximized,rx,ry,width,height;};static struct window windows[APPS+1];static int zorder[APPS],nz;
 static int base_ww(int a){return a==5?424:a==1?324:a==9?286:a==10?246:a>=11?360:246;}
-static int base_wh(int a){return a==5?286:a==4?240:a==1?209:a==9?238:a==10?198:a==11?300:a==12?330:a==13?280:143;}
+static int base_wh(int a){int h=a==5?286:a==4?240:a==1?209:a==9?238:a==10?198:a==11?300:a==12?330:a==13?280:143;return h>H-39?H-39:h;}
 static int ww(int a){return windows[a].maximized?W:windows[a].width?windows[a].width:base_ww(a);}
 static int wh(int a){return windows[a].maximized==2?H:windows[a].maximized?H-39:windows[a].height?windows[a].height:base_wh(a);}
 /* Native client geometry: the legacy title offset is removed in fullscreen. */
@@ -24,7 +24,7 @@ static struct app_view app_view(int a){return (struct app_view){windows[a].x,win
 static void focus(int a){app=a;drag=resizing=0;if(!a)return;int i=0;while(i<nz&&zorder[i]!=a)i++;if(i<nz){for(int j=i;j<nz-1;j++)zorder[j]=zorder[j+1];nz--;}zorder[nz++]=a;wx=windows[a].x;wy=windows[a].y;}
 static void maximize(int a,int mode){struct window*w=&windows[a];drag=paint_drag=resizing=0;if(w->maximized==mode){w->maximized=0;w->x=w->rx;w->y=w->ry;}else{if(!w->maximized){w->rx=w->x;w->ry=w->y;}w->maximized=mode;w->x=0;w->y=mode==2?0:18;}focus(a);}
 static void top_focus(void){for(int i=nz-1;i>=0;i--)if(windows[zorder[i]].visible){focus(zorder[i]);return;}focus(0);}
-static void launch(int a){if(a<0||a>APPS)return;if(!a){for(int i=1;i<=APPS;i++)windows[i].visible=0;focus(0);return;}struct window*w=&windows[a];if(!w->open){w->maximized=0;w->width=base_ww(a);w->height=base_wh(a);w->x=a==5?77:90+((a-1)%4)*39;w->y=a==5?48:39+((a-1)%4)*43;if(w->x>W-ww(a))w->x=W-ww(a);if(w->y>H-21-wh(a))w->y=H-21-wh(a);w->open=1;}w->visible=1;focus(a);}
+static void launch(int a){if(a<0||a>APPS)return;if(!a){for(int i=1;i<=APPS;i++)windows[i].visible=0;focus(0);return;}struct window*w=&windows[a];if(!w->open){w->maximized=0;w->width=base_ww(a);w->height=base_wh(a);w->x=a==5?77:90+((a-1)%4)*39;w->y=a==5?48:39+((a-1)%4)*43;if(w->x>W-ww(a))w->x=W-ww(a);if(w->y>H-21-wh(a))w->y=H-21-wh(a);if(w->y<18)w->y=18;w->open=1;}w->visible=1;focus(a);}
 static void minimize(void){if(app){windows[app].visible=0;top_focus();}}
 static void close_window(void){if(app){windows[app].visible=windows[app].open=0;top_focus();}}
 static void task_toggle(int a){if(app==a&&windows[a].visible)minimize();else launch(a);}

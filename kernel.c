@@ -15,7 +15,10 @@ static inline u8 inb(u16 p){u8 v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));r
 #define MAX_W 640
 #define MAX_H 512
 static int W=MAX_W,H=MAX_H;
-static u8 frame[MAX_W*MAX_H];
+/* Keep legacy host-test defaults; reserve space for advertised widescreen modes. */
+#define FRAME_W 960
+#define FRAME_H 540
+static u8 frame[FRAME_W*FRAME_H];
 static unsigned row,col;
 #define TC 50
 #define TR 16
@@ -42,10 +45,10 @@ static void number(int n){char b[12];unsigned i=0;u32 x;if(n<0){putc('-');x=0u-(
 static const char plain[128]={
  [2]='1',[3]='2',[4]='3',[5]='4',[6]='5',[7]='6',[8]='7',[9]='8',[10]='9',[11]='0',[12]='-',[13]='=',[14]='\b',[16]='q',[17]='w',[18]='e',[19]='r',[20]='t',[21]='y',[22]='u',[23]='i',[24]='o',[25]='p',[26]='[',[27]=']',[28]='\n',[30]='a',[31]='s',[32]='d',[33]='f',[34]='g',[35]='h',[36]='j',[37]='k',[38]='l',[39]=';',[40]='\'',[41]='`',[43]='\\',[44]='z',[45]='x',[46]='c',[47]='v',[48]='b',[49]='n',[50]='m',[51]=',',[52]='.',[53]='/',[55]='*',[57]=' '};
 static const char shifted[128]={[2]='!',[3]='@',[4]='#',[5]='$',[6]='%',[7]='^',[8]='&',[9]='*',[10]='(',[11]=')',[12]='_',[13]='+',[26]='{',[27]='}',[39]=':',[40]='"',[41]='~',[43]='|',[51]='<',[52]='>',[53]='?'};
-static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down;
+static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f11_down;
  if(s==0xe0||s==0xe1){ext=1;return 0;}if(ext){ext=0;/* PS/2 set 1: left/right Super make and break. */if(s==0x5b||s==0x5c){u8 bit=s==0x5b?1:2;if(super_down&bit)return 0;super_down|=bit;return 25;}if(s==0xdb||s==0xdc){super_down&=~(s==0xdb?1:2);return 0;}if(s==0x48)return 1;if(s==0x50)return 2;if(s==0x4b)return 3;if(s==0x4d)return 4;if(s==0x49)return 5;if(s==0x51)return 6;if(s==0x1d)ctrl=1;if(s==0x9d)ctrl=0;if(s==0x38)alt=1;if(s==0xb8)alt=0;return 0;}
  if(s==0x1d){ctrl=1;return 0;}if(s==0x9d){ctrl=0;return 0;}if(s==0x38){alt=1;return 0;}if(s==0xb8){alt=0;return 0;}
- if(s==0x2a){lshift=1;return 0;}if(s==0x36){rshift=1;return 0;}if(s==0xaa){lshift=0;return 0;}if(s==0xb6){rshift=0;return 0;}if(s==0x3a){caps^=1;return 0;}if(s&0x80)return 0;if(s==1)return 27;if(s==87)return 28;if(s>=59&&s<=66)return (char)(s-58+16);if(s==68)return 26;/* F9 no longer launches apps. */if(s==15)return alt?7:'\t';if(alt&&s==57)return 25;if(ctrl&&s==38)return 12;if(ctrl&&s==31)return 29;char c=plain[s];if(c>='a'&&c<='z'){if((lshift||rshift)^caps)c-=32;}else if((lshift||rshift)&&shifted[s])c=shifted[s];return c;}
+ if(s==0x2a){lshift=1;return 0;}if(s==0x36){rshift=1;return 0;}if(s==0xaa){lshift=0;return 0;}if(s==0xb6){rshift=0;return 0;}if(s==0x3a){caps^=1;return 0;}if(s==0xd7){f11_down=0;return 0;}if(s==87){if(f11_down)return 0;f11_down=1;return 28;}if(s&0x80)return 0;if(s==1)return 27;if(s>=59&&s<=66)return (char)(s-58+16);if(s==68)return 26;/* F9 no longer launches apps. */if(s==15)return alt?7:'\t';if(alt&&s==57)return 25;if(ctrl&&s==38)return 12;if(ctrl&&s==31)return 29;char c=plain[s];if(c>='a'&&c<='z'){if((lshift||rshift)^caps)c-=32;}else if((lshift||rshift)&&shifted[s])c=shifted[s];return c;}
 static void spaces(const char**p){while(**p==' ')(*p)++;}
 static int parse(const char**p,int*v){spaces(p);int sign=1,n=0,d=0;if(**p=='-'){sign=-1;(*p)++;}while(**p>='0'&&**p<='9'){if(n>1000)return 0;n=n*10+*(*p)++-'0';d++;}if(!d||n>10000)return 0;*v=n*sign;return 1;}
 static void calc(const char*p){int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){puts("Division by zero.\n");return;}r=a/b;break;default:goto bad;}number(r);putc('\n');return;bad:puts("Usage: calc 12 * 5 (integers -10000 to 10000)\n");}
@@ -54,7 +57,7 @@ static void halt(void){for(;;)__asm__ volatile("cli; hlt");}
 static void command(const char*s);
 static int power_open, power_requested;
 static void shutdown(void);
-/* VBE desktop: 512x384 logical, 1024x768 physical, 2x scaling. */
+/* VBE desktop: logical framebuffer at half the selected physical resolution. */
 static u8 palette[256][3]={
  {9,15,26},{15,26,44},{23,39,62},{33,53,80},{43,69,99},
  {68,92,124},{115,146,176},{226,239,250},{255,255,255},{29,108,143},
@@ -125,8 +128,8 @@ static void draw_window(int a){int x=windows[a].x,y=windows[a].y,w=ww(a),h=wh(a)
  draw_app_content(a,v.x,v.y,v.w,v.h);clip_on=0;if(!windows[a].maximized){for(int i=0;i<3;i++)line(x+w-3-i*3,y+h-2,x+w-2,y+h-3-i*3,5);}
 }
 static int task_step(void){return (W-62)/APPS;}
-static int icon_x(int a){return H<440&&a>8?65:3;}
-static int icon_y(int a){return 21+((H<440&&a>8)?a-9:a-1)*36;}
+static int icon_x(int a){return H<510&&a>8?65:3;}
+static int icon_y(int a){return 21+((H<510&&a>8)?a-9:a-1)*36;}
 static void draw(void){
  apply_theme();
  int full=app&&windows[app].maximized==2;
@@ -134,7 +137,7 @@ static void draw(void){
  rect(0,0,W,17,19);rect(0,16,W,1,4);text(8,4,"TAJ / OS",15);button(W-300,1,67,"Power");text(W-222,4,"DESKTOP 1.0",6);char stamp[16],day[16];date_text(day);text(W-144,4,day,6);clock_text(stamp,clock_12h);text(W-6-6*(int)nlen(stamp),4,stamp,10);
  for(int a=1;a<=APPS;a++){int x=icon_x(a),y=icon_y(a);if(app==a)box(x,y,61,34,2,4);icon(x+18,y+3,a);text(x+(61-6*(int)nlen(names[a]))/2,y+21,names[a],7);}
  }
- if(full)draw_window(app);else for(int i=0;i<nz;i++)if(windows[zorder[i]].visible)draw_window(zorder[i]);
+ if(full)draw_window(app);else for(int i=0;i<nz;i++)if(windows[zorder[i]].visible&&windows[zorder[i]].maximized!=2)draw_window(zorder[i]);
  if(!app||windows[app].maximized!=2){rect(0,H-21,W,21,19);rect(0,H-21,W,1,4);box(4,H-17,45,13,3,5);text(9,H-15,"APPS",15);
  const char *shortnames[]={"TERM","NOTE","CALC","SET","WEB","TIME","TASK","PAINT","SNAKE","XO","WRITE","SHEET","FILES"};
  for(int a=1;a<=APPS;a++){int x=54+(a-1)*task_step(),w=task_step()-3;box(x,H-17,w,13,app==a?9:2,app==a?10:4);text(x+3,H-15,shortnames[a-1],7);if(windows[a].open)rect(x+2,H-5,w-4,1,windows[a].visible?10:6);}}
@@ -160,7 +163,7 @@ static void content_click(int a,int x,int y,int w,int h){
  if(a==8&&hit(x+14,y+30,w-30,h-59))paint_drag=1;
  }
 static void click(void){if(power_open){int x=W/2-120,y=H/2-45;if(hit(x+10,y+58,92,15)){power_open=0;shutdown();}else if(hit(x+137,y+58,92,15))power_open=0;return;}int full=app&&windows[app].maximized==2;if(!full&&hit(W-300,1,67,15)){power_open=1;launcher_open=0;return;}if(!full&&hit(4,H-17,45,13)){launcher_toggle();return;}if(launcher_click())return;for(int a=1;a<=APPS;a++){if(!full&&hit(54+(a-1)*task_step(),H-17,task_step()-3,13)){task_toggle(a);return;}}
- for(int i=nz-1;i>=0;i--){int a=zorder[i];if(!windows[a].visible||!hit(windows[a].x,windows[a].y,ww(a),wh(a)))continue;focus(a);
+ for(int i=nz-1;i>=0;i--){int a=zorder[i];if(!windows[a].visible||(!full&&windows[a].maximized==2)||!hit(windows[a].x,windows[a].y,ww(a),wh(a)))continue;focus(a);
  if(windows[a].maximized!=2){
  if(hit(wx+ww(a)-20,wy+3,15,12)){close_window();return;}if(hit(wx+ww(a)-38,wy+3,15,12)){maximize(a,1);return;}if(hit(wx+ww(a)-56,wy+3,15,12)){minimize();return;}
  if(!windows[a].maximized&&hit(wx+ww(a)-10,wy+wh(a)-10,10,10)){resizing=1;resize_x=mx;resize_y=my;resize_w=ww(a);resize_h=wh(a);return;}

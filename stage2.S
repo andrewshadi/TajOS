@@ -212,9 +212,80 @@ real_again:
     movl destination,%eax
     subl $0x100000,%eax
     movl %eax,0x5204
-    /* Try 1280x1024, then 1024x768. Only linear 24/32bpp modes. */
+    /* Enumerate advertised VBE modes: prefer 16:9, retain legacy fallback.
+     * Controller info at 5400h, mode info at 5000h, boot data at 5200h. */
+    xorw %ax,%ax
+    movw %ax,%es
+    movl $0x32454256,0x5400
+    movw $0x5400,%di
+    movw $0x4f00,%ax
+    int $0x10
+    cmpw $0x004f,%ax
+    jne legacy_video
+    xorw %ax,%ax
+    movw %ax,%ds
+    cmpl $0x41534556,0x5400
+    jne legacy_video
+    movl 0x540e,%eax
+    testl %eax,%eax
+    jz legacy_video
+    movl %eax,mode_list
+    movw $0,video_choice
+next_resolution:
+    movw video_choice,%bx
+    cmpw $3,%bx
+    jae legacy_video
+    shlw $2,%bx
+    movw wide_sizes(%bx),%ax
+    movw %ax,wanted_w
+    movw wide_sizes+2(%bx),%ax
+    movw %ax,wanted_h
+    movl mode_list,%eax
+    movl %eax,mode_cursor
+    movw $512,mode_remaining
+next_mode:
+    xorw %ax,%ax
+    movw %ax,%ds
+    cmpw $0,mode_remaining
+    je next_resolution_done
+    decw mode_remaining
+    lesw mode_cursor,%bx
+    movw %es:(%bx),%cx
+    addw $2,mode_cursor
+    jnc mode_ptr_ok
+    addw $0x1000,mode_cursor+2
+mode_ptr_ok:
+    cmpw $0xffff,%cx
+    je next_resolution_done
+    movw %cx,mode
+    call query_video
+    jc next_mode
+    call set_video_mode
+    jnc video_ok
+    jmp next_mode
+next_resolution_done:
+    incw video_choice
+    jmp next_resolution
+legacy_video:
+    xorw %ax,%ax
+    movw %ax,%ds
     movw $0x11b,mode
-try_video:
+    movw $1280,wanted_w
+    movw $1024,wanted_h
+    call query_video
+    jc smaller_video
+    call set_video_mode
+    jnc video_ok
+smaller_video:
+    movw $0x118,mode
+    movw $1024,wanted_w
+    movw $768,wanted_h
+    call query_video
+    jc video_error
+    call set_video_mode
+    jc video_error
+    jmp video_ok
+query_video:
     xorw %ax,%ax
     movw %ax,%ds
     movw %ax,%es
@@ -222,47 +293,48 @@ try_video:
     movw $0x4f01,%ax
     movw mode,%cx
     int $0x10
-    cmpw $0x004f,%ax
-    jne fallback
+    movw %ax,%bx
     xorw %ax,%ax
     movw %ax,%ds
-    testw $0x80,0x5000
-    jz fallback
-    cmpw $0x11b,mode
-    jne small_mode
-    cmpw $1280,0x5012
-    jne fallback
-    cmpw $1024,0x5014
-    jne fallback
-    jmp check_depth
-small_mode:
-    cmpw $1024,0x5012
-    jne fallback
-    cmpw $768,0x5014
-    jne fallback
-check_depth:
+    cmpw $0x004f,%bx
+    jne reject_mode
+    movw 0x5000,%ax
+    andw $0x91,%ax
+    cmpw $0x91,%ax
+    jne reject_mode
+    movw wanted_w,%ax
+    cmpw %ax,0x5012
+    jne reject_mode
+    movw wanted_h,%ax
+    cmpw %ax,0x5014
+    jne reject_mode
+    cmpb $6,0x501b
+    jne reject_mode
+    cmpl $0,0x5028
+    je reject_mode
     movb 0x5019,%al
     cmpb $24,%al
-    je set_video
+    je accept_mode
     cmpb $32,%al
-    jne fallback
-set_video:
+    jne reject_mode
+accept_mode:
+    clc
+    ret
+reject_mode:
+    stc
+    ret
+set_video_mode:
     movw $0x4f02,%ax
     movw mode,%bx
     orw $0x4000,%bx
     int $0x10
-    cmpw $0x004f,%ax
-    jne fallback
+    movw %ax,%bx
     xorw %ax,%ax
     movw %ax,%ds
-    jmp video_ok
-fallback:
-    xorw %ax,%ax
-    movw %ax,%ds
-    cmpw $0x118,mode
-    je video_error
-    movw $0x118,mode
-    jmp try_video
+    cmpw $0x004f,%bx
+    jne reject_mode
+    clc
+    ret
 video_ok:
     inb $0x92,%al
     orb $2,%al
@@ -328,6 +400,13 @@ gdt_descriptor:
     .word gdt_end-gdt-1
     .long gdt
 mode: .word 0
+wide_sizes: .word 1920,1080,1600,900,1280,720
+wanted_w: .word 0
+wanted_h: .word 0
+video_choice: .word 0
+mode_remaining: .word 0
+mode_list: .long 0
+mode_cursor: .long 0
 lba: .word 0
 count: .word 0
 destination: .long 0

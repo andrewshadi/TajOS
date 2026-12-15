@@ -108,6 +108,30 @@ def main():
                 qmp_call('human-monitor-command', {'command-line': f'sendkey {key}'})
                 time.sleep(0.25)
             command('tajfetch', rb'Shell: TajShell')
+            # Verify actual guest framebuffer, not just host geometry.
+            def screen():
+                path = str(Path(temp) / 'guest.ppm')
+                qmp_call('screendump', {'filename': path})
+                with open(path, 'rb') as f:
+                    assert f.readline().strip() == b'P6'
+                    size = tuple(map(int, f.readline().split()))
+                    assert f.readline().strip() == b'255'
+                    return size, f.read(3)
+            def wait_corner(color):
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    size, corner = screen()
+                    if corner == color:
+                        return size
+                    time.sleep(0.1)
+                raise AssertionError(f'Guest fullscreen corner did not become {color!r}')
+            normal = wait_corner(bytes((5, 11, 20)))
+            assert normal in ((1920,1080),(1600,900),(1280,720),(1280,1024),(1024,768))
+            qmp_call('human-monitor-command', {'command-line': 'sendkey f11'})
+            assert wait_corner(bytes((15, 26, 44))) == normal
+            qmp_call('human-monitor-command', {'command-line': 'sendkey esc'})
+            assert wait_corner(bytes((5, 11, 20))) == normal
+            print(f'PASS: actual guest F11 fullscreen and Escape restore at {normal[0]}x{normal[1]}', flush=True)
             loaded = command('bootinfo', rb'Checksum verified; kernel loaded \(sector padded\): (\d+) bytes')
             assert int(loaded.group(1)) > 458752, 'Expanded kernel did not cross old capacity'
             time_re = rb'(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \(RTC\)'
@@ -146,7 +170,11 @@ def main():
             command('beep', rb'PC speaker: 880 Hz')
             command('soundoff', rb'PC speaker off')
             command('fatimport WELCOME.TXT', rb'taj> ')
-            send(b'\x1d\x11')
+            time.sleep(0.4)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey ctrl-s'})
+            time.sleep(0.4)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey f1'})
+            time.sleep(0.4)
             command('fatexport EXPORTED.TXT', rb'New FAT32 text file exported')
             command('fatls', rb'EXPORTED\.TXT')
             command('files', rb'Document2\.txt')
