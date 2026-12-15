@@ -150,7 +150,17 @@ def main():
             command('perf', rb'Dirty-span renderer')
             command('storage', rb'TajData: dedicated persistent ATA disk, LBA 0\r\n')
             command('open TajWrite', rb'Opening TajWrite')
-            send(b'Smoke test document\x1d\x11')
+            # Use the emulated PS/2 keyboard for document editing. Serial input
+            # has no hardware flow control and can overrun while drawing.
+            time.sleep(0.5)
+            for ch in 'Smoke test document':
+                name = 'spc' if ch == ' ' else ('shift-' + ch.lower() if ch.isupper() else ch)
+                qmp_call('human-monitor-command', {'command-line': f'sendkey {name} 100'})
+                time.sleep(0.25)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey ctrl-s 150'})
+            time.sleep(1.0)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey f1 150'})
+            time.sleep(0.5)
             command('files', rb'Document1\.txt  19 bytes')
             command('fatmount', rb'FAT32 mounted')
             command('fatls', rb'WELCOME\.TXT')
@@ -173,11 +183,15 @@ def main():
             command('beep', rb'PC speaker: 880 Hz')
             command('soundoff', rb'PC speaker off')
             command('fatimport WELCOME.TXT', rb'taj> ')
-            time.sleep(0.4)
-            qmp_call('human-monitor-command', {'command-line': 'sendkey ctrl-s'})
-            time.sleep(0.4)
-            qmp_call('human-monitor-command', {'command-line': 'sendkey f1'})
-            time.sleep(0.4)
+            time.sleep(0.7)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey ctrl-s 150'})
+            deadline = time.monotonic() + 5
+            while b'This text was read from a real FAT32 volume.' not in disk.read_bytes():
+                if time.monotonic() >= deadline:
+                    raise AssertionError('Imported document was not saved by Ctrl+S')
+                time.sleep(0.1)
+            qmp_call('human-monitor-command', {'command-line': 'sendkey f1 150'})
+            time.sleep(0.5)
             command('fatexport EXPORTED.TXT', rb'New FAT32 text file exported')
             command('fatls', rb'EXPORTED\.TXT')
             command('files', rb'Document2\.txt')
