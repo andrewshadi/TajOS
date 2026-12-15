@@ -1,3 +1,11 @@
+# TajOS 1.1.1 — Input compatibility hotfix
+
+- Bounded PS/2 initialization, ACK retry, bad controller/input status handling.
+- F9 keyboard pointer and mouseinfo diagnostics.
+- Validate VBE framebuffer geometry and prefer valid VBE 3 linear pitch/color fields.
+- On-screen kernel exception diagnostics with EIP and error code.
+- Real QEMU mouse motion checks; native USB HID and the reported physical kernel fault remain unverified.
+
 # TajOS 1.1 — Display and USB Update
 
 - BIOS USB-HDD boot image alongside the original 1.44 MB floppy and ISO.

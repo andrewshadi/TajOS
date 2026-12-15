@@ -135,6 +135,23 @@ def main():
             qmp_call('human-monitor-command', {'command-line': 'sendkey esc'})
             assert wait_corner(bytes((5, 11, 20))) == normal
             print(f'PASS: actual guest F11 fullscreen and Escape restore at {normal[0]}x{normal[1]}', flush=True)
+            # Actual PS/2 relative motion on floppy, ISO and USB-HDD boots.
+            def pointer():
+                m=command('mouseinfo', rb'Pointer: (\d+),(\d+)')
+                return tuple(map(int,m.groups()))
+            x,y=pointer()
+            qmp_call('input-send-event', {'events':[{'type':'rel','data':{'axis':'x','value':24}},{'type':'rel','data':{'axis':'y','value':12}}]})
+            time.sleep(0.5)
+            xx,yy=pointer()
+            assert xx>x and yy>y, f'PS/2 pointer did not move: {(x,y)} -> {(xx,yy)}'
+            qmp_call('human-monitor-command', {'command-line':'sendkey f9'})
+            time.sleep(0.25)
+            qmp_call('human-monitor-command', {'command-line':'sendkey right'})
+            time.sleep(0.25)
+            qmp_call('human-monitor-command', {'command-line':'sendkey f9'})
+            time.sleep(0.25)
+            assert pointer()[0]>xx, 'Keyboard pointer did not move'
+            print('PASS: physical PS/2 emulation and keyboard pointer on guest', flush=True)
             loaded = command('bootinfo', rb'Checksum verified; kernel loaded \(sector padded\): (\d+) bytes')
             assert int(loaded.group(1)) > 458752, 'Expanded kernel did not cross old capacity'
             time_re = rb'(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \(RTC\)'

@@ -51,14 +51,14 @@ static void number(int n){char b[12];unsigned i=0;u32 x;if(n<0){putc('-');x=0u-(
 static const char plain[128]={
  [2]='1',[3]='2',[4]='3',[5]='4',[6]='5',[7]='6',[8]='7',[9]='8',[10]='9',[11]='0',[12]='-',[13]='=',[14]='\b',[16]='q',[17]='w',[18]='e',[19]='r',[20]='t',[21]='y',[22]='u',[23]='i',[24]='o',[25]='p',[26]='[',[27]=']',[28]='\n',[30]='a',[31]='s',[32]='d',[33]='f',[34]='g',[35]='h',[36]='j',[37]='k',[38]='l',[39]=';',[40]='\'',[41]='`',[43]='\\',[44]='z',[45]='x',[46]='c',[47]='v',[48]='b',[49]='n',[50]='m',[51]=',',[52]='.',[53]='/',[55]='*',[57]=' '};
 static const char shifted[128]={[2]='!',[3]='@',[4]='#',[5]='$',[6]='%',[7]='^',[8]='&',[9]='*',[10]='(',[11]=')',[12]='_',[13]='+',[26]='{',[27]='}',[39]=':',[40]='"',[41]='~',[43]='|',[51]='<',[52]='>',[53]='?'};
-static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f11_down;
+static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f11_down,f9_down;
  if(s==0xe0||s==0xe1){ext=1;return 0;}if(ext){ext=0;/* PS/2 set 1: left/right Super make and break. */if(s==0x5b||s==0x5c){u8 bit=s==0x5b?1:2;if(super_down&bit)return 0;super_down|=bit;return 25;}if(s==0xdb||s==0xdc){super_down&=~(s==0xdb?1:2);return 0;}if(s==0x48)return 1;if(s==0x50)return 2;if(s==0x4b)return 3;if(s==0x4d)return 4;if(s==0x49)return 5;if(s==0x51)return 6;if(s==0x1d)ctrl=1;if(s==0x9d)ctrl=0;if(s==0x38)alt=1;if(s==0xb8)alt=0;return 0;}
  if(s==0x1d){ctrl=1;return 0;}if(s==0x9d){ctrl=0;return 0;}if(s==0x38){alt=1;return 0;}if(s==0xb8){alt=0;return 0;}
- if(s==0x2a){lshift=1;return 0;}if(s==0x36){rshift=1;return 0;}if(s==0xaa){lshift=0;return 0;}if(s==0xb6){rshift=0;return 0;}if(s==0x3a){caps^=1;return 0;}if(s==0xd7){f11_down=0;return 0;}if(s==87){if(f11_down)return 0;f11_down=1;return 28;}if(s&0x80)return 0;if(s==1)return 27;if(s>=59&&s<=66)return (char)(s-58+16);if(s==68)return 26;/* F9 no longer launches apps. */if(s==15)return alt?7:'\t';if(alt&&s==57)return 25;if(ctrl&&s==38)return 12;if(ctrl&&s==31)return 29;char c=plain[s];if(c>='a'&&c<='z'){if((lshift||rshift)^caps)c-=32;}else if((lshift||rshift)&&shifted[s])c=shifted[s];return c;}
+ if(s==0x2a){lshift=1;return 0;}if(s==0x36){rshift=1;return 0;}if(s==0xaa){lshift=0;return 0;}if(s==0xb6){rshift=0;return 0;}if(s==0x3a){caps^=1;return 0;}if(s==0xc3){f9_down=0;return 0;}if(s==67){if(f9_down)return 0;f9_down=1;return 30;}if(s==0xd7){f11_down=0;return 0;}if(s==87){if(f11_down)return 0;f11_down=1;return 28;}if(s&0x80)return 0;if(s==1)return 27;if(s>=59&&s<=66)return (char)(s-58+16);if(s==68)return 26;if(s==15)return alt?7:'\t';if(alt&&s==57)return 25;if(ctrl&&s==38)return 12;if(ctrl&&s==31)return 29;char c=plain[s];if(c>='a'&&c<='z'){if((lshift||rshift)^caps)c-=32;}else if((lshift||rshift)&&shifted[s])c=shifted[s];return c;}
 static void spaces(const char**p){while(**p==' ')(*p)++;}
 static int parse(const char**p,int*v){spaces(p);int sign=1,n=0,d=0;if(**p=='-'){sign=-1;(*p)++;}while(**p>='0'&&**p<='9'){if(n>1000)return 0;n=n*10+*(*p)++-'0';d++;}if(!d||n>10000)return 0;*v=n*sign;return 1;}
 static void calc(const char*p){int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){puts("Division by zero.\n");return;}r=a/b;break;default:goto bad;}number(r);putc('\n');return;bad:puts("Usage: calc 12 * 5 (integers -10000 to 10000)\n");}
-static void banner(void){puts("\n  T A J O S   /   1.1\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
+static void banner(void){puts("\n  T A J O S   /   1.1.1\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
 static void halt(void){for(;;)__asm__ volatile("cli; hlt");}
 static void command(const char*s);
 static int power_open, power_requested;
@@ -71,6 +71,8 @@ static u8 palette[256][3]={
  {116,229,246},{15,39,52},{30,70,83},{26,46,69},{5,11,20}};
 static int paint_drag,resizing,resize_x,resize_y,resize_w,resize_h;
 static int app=0,theme=0,wx=92,wy=58,mx=250,my=190,drag=0,dx,dy,mouse_down;
+static int keyboard_mouse,mouse_ready;static unsigned mouse_packets,mouse_errors;
+static void pointer_update(int x,int y,int down);
 static char input[128],expr[40],result[40];static int ilen,elen;
 static const char *names[]={"Desktop","Terminal","Notes","Calculator","Settings","Browser","Clock","Tasks","Paint","Snake","TicTacToe","TajWrite","TajSheets","TajFiles"};
 /* Draw at native logical framebuffer coordinates, with client clipping. */
@@ -105,7 +107,8 @@ static int hit(int x,int y,int w,int h);
 #include "shell.h"
 #ifndef TAJ_HOST_TEST
 static void panic_hex(u32 n){for(int j=28;j>=0;j-=4)serial_char("0123456789ABCDEF"[(n>>j)&15]);}
-void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);serial_char('\r');serial_char('\n');tone_stop();rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT",11);char s[12];digits(s,f[0]);text(20,46,"CPU exception vector:",7);text(160,46,s,15);text(20,68,"Serial log: vector, error code, instruction address.",7);text(20,90,"The kernel is halted. Restart the machine.",7);last_theme=-1;flush_frame();halt();}
+static void panic_field(int y,const char*label,u32 n){char hex[9];for(int i=0;i<8;i++)hex[i]="0123456789ABCDEF"[(n>>(28-i*4))&15];hex[8]=0;text(20,y,label,7);text(190,y,hex,15);}
+void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);u32 cr2=0;if(f[0]==14)__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_char(' ');panic_hex(cr2);serial_char('\r');serial_char('\n');if(video_ready){rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT / 1.1.1",11);panic_field(46,"Vector (hex):",f[0]);panic_field(60,"Error code (hex):",f[1]);panic_field(74,"Instruction EIP:",f[2]);if(f[0]==14)panic_field(88,"Page address CR2:",cr2);text(20,110,"Photograph this screen and report PC / VM model.",7);text(20,126,"Kernel halted. Restart the machine.",7);last_theme=-1;flush_frame();}halt();}
 #endif
 static void shutdown(void){clip_on=0;power_requested=1;
 #ifndef TAJ_HOST_TEST
@@ -140,7 +143,7 @@ static void draw(void){
  apply_theme();
  int full=app&&windows[app].maximized==2;
  if(!full){wallpaper_draw();
- rect(0,0,W,17,19);rect(0,16,W,1,4);text(8,4,"TAJ / OS",15);button(W-300,1,67,"Power");text(W-222,4,"DESKTOP 1.1",6);char stamp[16],day[16];date_text(day);text(W-144,4,day,6);clock_text(stamp,clock_12h);text(W-6-6*(int)nlen(stamp),4,stamp,10);
+ rect(0,0,W,17,19);rect(0,16,W,1,4);text(8,4,"TAJ / OS",15);button(W-300,1,67,"Power");text(W-222,4,"DESKTOP 1.1.1",6);char stamp[16],day[16];date_text(day);text(W-144,4,day,6);clock_text(stamp,clock_12h);text(W-6-6*(int)nlen(stamp),4,stamp,10);
  for(int a=1;a<=APPS;a++){int x=icon_x(a),y=icon_y(a);if(app==a)box(x,y,61,34,2,4);icon(x+18,y+3,a);text(x+(61-6*(int)nlen(names[a]))/2,y+21,names[a],7);}
  }
  if(full)draw_window(app);else for(int i=0;i<nz;i++)if(windows[zorder[i]].visible&&windows[zorder[i]].maximized!=2)draw_window(zorder[i]);
@@ -148,13 +151,14 @@ static void draw(void){
  const char *shortnames[]={"TERM","NOTE","CALC","SET","WEB","TIME","TASK","PAINT","SNAKE","XO","WRITE","SHEET","FILES"};
  for(int a=1;a<=APPS;a++){int x=54+(a-1)*task_step(),w=task_step()-3;box(x,H-17,w,13,app==a?9:2,app==a?10:4);text(x+3,H-15,shortnames[a-1],7);if(windows[a].open)rect(x+2,H-5,w-4,1,windows[a].visible?10:6);}}
  if(launcher_open)launcher_draw();
+ if(keyboard_mouse){rect(0,0,W,14,19);text(6,2,"KEYBOARD POINTER: arrows / Enter / F9 or Esc to exit",15);}
  if(power_open){int x=W/2-120,y=H/2-45;box(x,y,240,90,1,10);text(x+10,y+9,"SHUT DOWN TAJOS?",15);text(x+10,y+27,"Unsaved RAM data will be lost.",7);button(x+10,y+58,92,"Shutdown");button(x+137,y+58,92,"Cancel");}
  for(int j=0;j<12;j++){for(int i=0;i<=j/2&&i<7;i++)pixel(mx+i,my+j,(i==0||i==j/2||j==11)?19:8);}line(mx+3,my+7,mx+7,my+13,8);
  flush_frame();
 }
 static void calculate(void){const char *p=expr;int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){const char*s="Division by zero";int i=0;while((result[i]=s[i]))i++;return;}r=a/b;break;default:goto bad;}int i=0,j=0;char tmp[12];u32 n=r<0?0u-(u32)r:(u32)r;if(r<0)result[i++]='-';do{tmp[j++]=(char)('0'+n%10);n/=10;}while(n);while(j)result[i++]=tmp[--j];result[i]=0;return;bad:{const char*s="Invalid expression";int i=0;while((result[i]=s[i]))i++;}}
 static void calc_key(char c){if(c=='C'||c=='c'){elen=0;expr[0]=result[0]=0;}else if(c=='='||c=='\n')calculate();else if(c=='\b'){if(elen)expr[--elen]=0;}else if(((c>='0'&&c<='9')||c=='+'||c=='-'||c=='*'||c=='/'||c==' ')&&elen<37){expr[elen++]=c;expr[elen]=0;result[0]=0;}}
-static void key(char c){if(power_open){if(c=='y'||c=='Y'||c=='\n'){power_open=0;shutdown();}else if(c==27||c=='n'||c=='N')power_open=0;return;}if(c==28){launcher_open=0;if(app)maximize(app,2);return;}if(c==25){launcher_toggle();return;}if(c==26){launcher_open=0;launch(0);return;}if(c==7){launcher_open=0;switch_app();return;}if(c>=17&&c<=24){launcher_open=0;launch(c-16);return;}if(launcher_open){launcher_key(c);return;}if(c==27&&app==13&&renaming){files_key(c);return;}if(c==27){if(app&&windows[app].maximized==2)maximize(app,2);else minimize();return;}if(app==1){if(c==5){sb_offset+=8;if(sb_offset>sb_count)sb_offset=sb_count;return;}if(c==6){sb_offset-=8;if(sb_offset<0)sb_offset=0;return;}sb_offset=0;if(c==1||c==2){recall(c==1?-1:1);return;}if(c==12){clear();ilen=0;input[0]=0;history_pos=history_count;puts("taj> ");return;}if(c=='\n'){input[ilen]=0;putc('\n');remember_command(input);command(input);ilen=0;input[0]=0;history_pos=history_count;draft[0]=0;puts("taj> ");}else if(c=='\b'){if(ilen){ilen--;input[ilen]=0;putc(c);}}else if(c>=32&&c<=126&&ilen<127){input[ilen++]=c;input[ilen]=0;putc(c);}}
+static void key(char c){if(c==30){keyboard_mouse=!keyboard_mouse;pointer_update(0,0,0);return;}if(keyboard_mouse){if(c>=1&&c<=4){pointer_update(c==3?-12:c==4?12:0,c==1?-12:c==2?12:0,0);return;}if(c=='\n'){pointer_update(0,0,1);pointer_update(0,0,0);return;}if(c==27){keyboard_mouse=0;return;}}if(power_open){if(c=='y'||c=='Y'||c=='\n'){power_open=0;shutdown();}else if(c==27||c=='n'||c=='N')power_open=0;return;}if(c==28){launcher_open=0;if(app)maximize(app,2);return;}if(c==25){launcher_toggle();return;}if(c==26){launcher_open=0;launch(0);return;}if(c==7){launcher_open=0;switch_app();return;}if(c>=17&&c<=24){launcher_open=0;launch(c-16);return;}if(launcher_open){launcher_key(c);return;}if(c==27&&app==13&&renaming){files_key(c);return;}if(c==27){if(app&&windows[app].maximized==2)maximize(app,2);else minimize();return;}if(app==1){if(c==5){sb_offset+=8;if(sb_offset>sb_count)sb_offset=sb_count;return;}if(c==6){sb_offset-=8;if(sb_offset<0)sb_offset=0;return;}sb_offset=0;if(c==1||c==2){recall(c==1?-1:1);return;}if(c==12){clear();ilen=0;input[0]=0;history_pos=history_count;puts("taj> ");return;}if(c=='\n'){input[ilen]=0;putc('\n');remember_command(input);command(input);ilen=0;input[0]=0;history_pos=history_count;draft[0]=0;puts("taj> ");}else if(c=='\b'){if(ilen){ilen--;input[ilen]=0;putc(c);}}else if(c>=32&&c<=126&&ilen<127){input[ilen++]=c;input[ilen]=0;putc(c);}}
  else if(app==2){int n=0;while(note[n])n++;if(c=='\b'){if(n)note[n-1]=0;}else if((c=='\n'||(c>=32&&c<=126))&&n<127){note[n]=c;note[n+1]=0;}has_note=note[0]!=0;}
  else if(app==5){struct app_view v=app_view(5);browser_key(c,v.w,v.h);}else if(app==3)calc_key(c);else if(app==4&&(c=='t'||c=='T'))theme=(theme+1)%THEMES;else if(app==4&&(c=='w'||c=='W'))wallpaper=(wallpaper+1)%WALLPAPERS;else if(app==11)doc_key(c);else if(app==12)sheet_key(c);else if(app==13)files_key(c);else if(app>=9)game_key(app,c);else if(app==6){if(c==' ')watch_toggle();else if(c=='r'||c=='R')watch_reset();else if(c=='t'||c=='T')clock_12h=!clock_12h;}}
 static int hit(int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
@@ -179,19 +183,22 @@ static void click(void){if(power_open){int x=W/2-120,y=H/2-45;if(hit(x+10,y+58,9
  return;}
  for(int a=1;a<=APPS;a++)if(hit(icon_x(a),icon_y(a),61,34)){launch(a);return;}}
 static int clamp(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
-static void mouse_byte(u8 b){static u8 packet[3];static int n;if(!n&&!(b&8))return;packet[n++]=b;if(n!=3)return;n=0;if(!(packet[0]&0xc0)){int x=packet[1]-(packet[0]&16?256:0),y=packet[2]-(packet[0]&32?256:0);mx=clamp(mx+x,0,W-1);my=clamp(my-y,0,H-1);}int down=packet[0]&1;if(down&&!mouse_down)click();if(!down){drag=0;paint_drag=0;paint_last_x=-1;resizing=0;}if(down&&resizing&&app){windows[app].width=clamp(resize_w+mx-resize_x,base_ww(app),W-wx);windows[app].height=clamp(resize_h+my-resize_y,base_wh(app),H-21-wy);}else if(drag&&app){wx=clamp(mx-dx,0,W-ww(app));wy=clamp(my-dy,18,H-21-wh(app));windows[app].x=wx;windows[app].y=wy;}else if(down&&paint_drag&&app==8){struct app_view v=app_view(8);paint_at(v.x,v.y,v.w,v.h);}mouse_down=down;}
-static int wait_in(void){for(unsigned i=0;i<100000;i++)if(!(inb(0x64)&2))return 1;return 0;}
-static int wait_out(void){for(unsigned i=0;i<100000;i++)if(inb(0x64)&1)return 1;return 0;}
-static void ctl(u8 b){if(wait_in())outb(0x64,b);}
-static void data(u8 b){if(wait_in())outb(0x60,b);}
-static int mouse_cmd(u8 b){ctl(0xd4);data(b);return wait_out()&&inb(0x60)==0xfa;}
-static void mouse_init(void){ctl(0xad);ctl(0xa8);for(int i=0;i<32&&(inb(0x64)&1);i++)inb(0x60);ctl(0x20);if(wait_out()){u8 c=inb(0x60);ctl(0x60);data((c|0x40)&~0x23);}mouse_cmd(0xf6);mouse_cmd(0xf4);ctl(0xae);}
-static void init(void){
+static void pointer_update(int x,int y,int down){mx=clamp(mx+x,0,W-1);my=clamp(my+y,0,H-1);if(down&&!mouse_down)click();if(!down){drag=0;paint_drag=0;paint_last_x=-1;resizing=0;}if(down&&resizing&&app){windows[app].width=clamp(resize_w+mx-resize_x,base_ww(app),W-wx);windows[app].height=clamp(resize_h+my-resize_y,base_wh(app),H-21-wy);}else if(drag&&app){wx=clamp(mx-dx,0,W-ww(app));wy=clamp(my-dy,18,H-21-wh(app));windows[app].x=wx;windows[app].y=wy;}else if(down&&paint_drag&&app==8){struct app_view v=app_view(8);paint_at(v.x,v.y,v.w,v.h);}mouse_down=down;}
+static u8 mouse_packet[3];static unsigned mouse_used;
+static void mouse_byte(u8 b){if(!mouse_used&&!(b&8))return;mouse_packet[mouse_used++]=b;if(mouse_used!=3)return;mouse_used=0;unsigned flags=mouse_packet[0];int x=mouse_packet[1]-(flags&16?256:0),y=mouse_packet[2]-(flags&32?256:0);if(flags&64)x=flags&16?-255:255;if(flags&128)y=flags&32?-255:255;mouse_packets++;pointer_update(x,-y,flags&1);}
+static int wait_in(void){for(unsigned i=0;i<150000;i++){u8 s=inb(0x64);if(s==0xff)return 0;if(!(s&2))return 1;inb(0x80);}return 0;}
+static int wait_out(void){for(unsigned i=0;i<150000;i++){u8 s=inb(0x64);if(s==0xff)return 0;if(s&1)return 1;inb(0x80);}return 0;}
+static int ctl(u8 b){if(!wait_in())return 0;outb(0x64,b);return 1;}
+static int data(u8 b){if(!wait_in())return 0;outb(0x60,b);return 1;}
+static int mouse_cmd(u8 b){for(int attempt=0;attempt<3;attempt++){if(!ctl(0xd4)||!data(b))continue;for(int n=0;n<8&&wait_out();n++){u8 s=inb(0x64),v=inb(0x60);if(s&0xc0)continue;if(v==0xfa)return 1;if(v==0xfe)break;}}return 0;}
+static void mouse_init(void){mouse_used=0;mouse_ready=0;if(inb(0x64)==0xff){serial_line("TAJ_MOUSE_NO_CONTROLLER");return;}if(!ctl(0xad))goto done;ctl(0xa7);for(int i=0;i<64&&(inb(0x64)&1);i++)inb(0x60);if(!ctl(0x20)||!wait_out())goto done;u8 c=inb(0x60);if(!ctl(0x60)||!data((c|0x40)&~0x23)||!ctl(0xa8))goto done;mouse_cmd(0xf5);mouse_ready=mouse_cmd(0xf6)&&mouse_cmd(0xea)&&mouse_cmd(0xf4);
+done:ctl(0xae);serial_line(mouse_ready?"TAJ_MOUSE_PS2_READY":"TAJ_MOUSE_PS2_UNAVAILABLE");}
+static void init(void){serial_init();
 #ifndef TAJ_HOST_TEST
- volatile u16 *mode=(volatile u16*)0x5000;video_scale=mode[9]<=800?1:2;W=mode[9]/video_scale;H=mode[10]/video_scale;
+ if(!video_config()){serial_line("TAJ_INVALID_VBE_FRAMEBUFFER");halt();}
 #endif
- for(int i=0;i<216;i++){palette[20+i][0]=(i/36)*51;palette[20+i][1]=((i/6)%6)*51;palette[20+i][2]=(i%6)*51;}serial_init();rtc_refresh();clear();banner();puts("taj> ");browser_home();paint_clear();snake_reset();ttt_reset();fs_init();apply_theme();}
+ for(int i=0;i<216;i++){palette[20+i][0]=(i/36)*51;palette[20+i][1]=((i/6)%6)*51;palette[20+i][2]=(i%6)*51;}rtc_refresh();clear();banner();puts("taj> ");browser_home();paint_clear();snake_reset();ttt_reset();fs_init();apply_theme();}
 #ifndef TAJ_HOST_TEST
-void kmain(void){init();mouse_init();scheduler_start(network_thread,background_thread);draw();serial_line("TAJ_READY");u32 last=ticks,rtc_at=ticks,stats_at=ticks;int pending=0;for(;;){if(browser_poll())pending=1;u8 status=inb(0x64);unsigned budget=128;while((status&1)&&budget--){u8 b=inb(0x60);if(status&0x20)mouse_byte(b);else{char c=decode(b);if(c)key(c);}pending=1;status=inb(0x64);}budget=128;while((inb(0x3fd)&1)&&budget--){char c=(char)inb(0x3f8);key(c=='\r'?'\n':c==127?'\b':c);pending=1;}
+void kmain(void){init();mouse_init();scheduler_start(network_thread,background_thread);draw();serial_line("TAJ_READY");u32 last=ticks,rtc_at=ticks,stats_at=ticks;int pending=0;for(;;){if(browser_poll())pending=1;u8 status=inb(0x64);unsigned budget=128;while(status!=0xff&&(status&1)&&budget--){u8 b=inb(0x60);if(status&0xc0){mouse_used=0;mouse_errors++;}else if(status&0x20)mouse_byte(b);else{char c=decode(b);if(c)key(c);}pending=1;status=inb(0x64);}budget=128;while(inb(0x3fd)!=0xff&&(inb(0x3fd)&1)&&budget--){char c=(char)inb(0x3f8);key(c=='\r'?'\n':c==127?'\b':c);pending=1;}
  u32 now=ticks;tone_poll(now);ac_poll();if(game_tick(now))pending=1;if(now-rtc_at>=25){rtc_at=now;if(rtc_refresh())pending=1;}if(now-stats_at>=25){stats_at=now;if(windows[7].visible||(windows[6].visible&&watch_running))pending=1;}if(pending&&now!=last){last=now;pending=0;draw();}thread_wait();}}
 #endif

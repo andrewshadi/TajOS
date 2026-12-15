@@ -1,4 +1,4 @@
-# TajOS 1.1
+# TajOS 1.1.1
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -32,7 +32,7 @@ The 16 MiB RAM and 9 MiB VRAM figures are based on user-reported VirtualBox test
 | Firmware | Legacy BIOS, bootable floppy or El Torito CD | Legacy BIOS, EFI off |
 | Boot storage | 1.44 MB floppy image or bootable ISO; no hard disk required | ISO plus dedicated data disk |
 | Persistent storage | Primary-master legacy ATA/IDE, 512-byte logical sectors, explicitly prepared 1 MiB data area | Separate disposable IDE virtual disk, or prepared MBR type DA partition |
-| Input | PS/2 keyboard and mouse or compatible emulation | PS/2 mouse |
+| Input | PS/2 keyboard and mouse or compatible emulation | PS/2 mouse; F9 keyboard pointer |
 | Network (optional) | Supported wired Ethernet (RTL8139 or Intel 82540EM) | Intel PRO/1000 MT Desktop, NAT; hardware clock UTC |
 | Audio (optional) | PC speaker or supported AC97 | ICH AC97 |
 
@@ -40,7 +40,11 @@ No native UEFI, general AHCI/NVMe, Wi-Fi or full USB device stack. Older CPUs wi
 
 ## Try it
 
-Download **TajOS-1.1.zip** or **TajOS-1.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.1.1.zip** or **TajOS-1.1.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+
+### Input compatibility and crash reporting
+
+Use a PS/2 mouse or firmware USB legacy mouse emulation if the PC provides it. In VirtualBox select PS/2 Mouse instead of USB Tablet. Native USB HID mice/tablets and touchpads using USB or I2C are not supported by this hotfix. Press F9, use arrows and Enter to move/click, and press F9 or Esc to exit. `mouseinfo` displays controller readiness, coordinates, packets and input errors. If a kernel fault appears, send a photograph of the entire fault screen, including vector, error code, EIP and CR2 if displayed, and the PC/VM model.
 
 ### USB boot (legacy BIOS)
 
