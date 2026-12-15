@@ -35,7 +35,7 @@ TajOS.img: boot.bin stage2.bin kernel.bin build_image.py
 run: TajOS.img
 	sh run.sh
 clean:
-	rm -f *.o *.bin *.elf TajOS.img TajOS.iso test_gui *.ppm
+	rm -f *.o *.bin *.elf TajOS.img TajOS.iso TajOS-USB.img test_gui *.ppm
 	rm -rf port/obj-guest port/obj-host port/ns-guest.o port/test32 port/test32.o port/obj-tls port/bearssl.a
 
 .PHONY: test
@@ -52,6 +52,11 @@ smoke: TajOS.img
 	python3 tests/smoke_qemu.py TajOS.img
 smoke-http: TajOS.img
 	python3 tests/smoke_qemu.py TajOS.img --http
+
+.PHONY: usb
+usb: TajOS-USB.img
+TajOS-USB.img: TajOS.img build_usb.py
+	python3 build_usb.py
 
 .PHONY: iso
 iso: TajOS.iso

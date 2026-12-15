@@ -14,13 +14,14 @@ jobs:
       - name: Install build and emulator dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential binutils python3 qemu-system-x86
       - name: Build image
-        run: make -j2 && make iso
+        run: make -j2 && make iso usb
       - name: Host regression tests
         run: make test && python3 tests/test_iso.py && python3 tests/test_bridge.py && python3 tests/test_storage_export.py
       - name: Real QEMU boot and hardware smoke test
         run: |
           make smoke
           python3 tests/smoke_qemu.py TajOS.iso --iso
+          python3 tests/smoke_qemu.py TajOS-USB.img --usb
       - name: Upload bootable image
         uses: actions/upload-artifact@v4
         with:
@@ -28,6 +29,7 @@ jobs:
           path: |
             TajOS.img
             TajOS.iso
+            TajOS-USB.img
   http-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 10

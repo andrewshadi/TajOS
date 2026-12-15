@@ -86,6 +86,8 @@ next_track:
 retry:
     xorw %ax,%ax
     movw %ax,%ds
+    cmpb $0x80,drive
+    jae read_edd
     /* CHS from LBA; count = min(remaining sectors, sectors left in track). */
     movw lba,%ax
     xorw %dx,%dx
@@ -114,6 +116,25 @@ count_ok:
     movb count,%al
     movb $2,%ah
     int $0x13
+    jmp read_result
+read_edd:
+    /* Read USB-HDD sectors via BIOS EDD; preserve relative kernel layout. */
+    movw kernel_end_lba,%ax
+    subw lba,%ax
+    cmpw $18,%ax
+    jbe edd_count_ok
+    movw $18,%ax
+edd_count_ok:
+    movw %ax,count
+    movw %ax,dap+2
+    movzwl lba,%eax
+    addl $2048,%eax
+    movl %eax,dap+8
+    movw $dap,%si
+    movb drive,%dl
+    movw $0x4200,%ax
+    int $0x13
+read_result:
     jnc copied_read
     xorw %ax,%ax
     movw %ax,%ds
@@ -320,6 +341,11 @@ memory_msg: .asciz "TajOS requires 16 MiB RAM"
 count_msg: .asciz "Invalid kernel sector count"
 a20_msg: .asciz "A20 gate unavailable"
 checksum_msg: .asciz "Kernel checksum failed"
+.balign 4
+dap:
+    .byte 0x10,0
+    .word 0,0,0x1000
+    .quad 0
 .org 2040
 .word 0x4a54
 kernel_end_lba: .word 0

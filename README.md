@@ -42,6 +42,19 @@ No native UEFI, general AHCI/NVMe, Wi-Fi or full USB device stack. Older CPUs wi
 
 Download **TajOS-1.0.zip** or **TajOS-1.0.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
 
+### USB boot (legacy BIOS)
+
+Build with `make usb` after installing the build dependencies. The resulting
+`TajOS-USB.img` is a 16 MiB raw USB-HDD image with an active MBR partition
+containing the original 1.44 MB payload. The separate floppy and CD formats
+remain available. Flash only the USB image with Etcher, selecting a disposable
+USB drive: flashing erases the selected drive. Boot with Legacy BIOS/CSM and
+USB-HDD support. Native UEFI and Secure Boot are not supported. The loader
+uses BIOS EDD reads; this does not add a native USB driver to TajOS.
+The partition is a raw OS partition, not a mountable FAT filesystem.
+QEMU USB boot is covered by CI; physical machines are not yet verified.
+The existing release attachments are not automatically replaced by source updates.
+
 ### Persistent documents and spreadsheets
 
 TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. The custom store is limited to 12 files of up to 4060 bytes each; Notes remains temporary. This is not a hard-disk installer or general filesystem.

@@ -22,7 +22,9 @@ def main():
     parser.add_argument('image', type=Path)
     parser.add_argument('--http', action='store_true')
     parser.add_argument('--nic', choices=['rtl8139','e1000'], default='rtl8139')
-    parser.add_argument('--iso', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--iso', action='store_true')
+    modes.add_argument('--usb', action='store_true')
     args = parser.parse_args()
     qemu = shutil.which('qemu-system-i386')
     if not qemu:
@@ -34,9 +36,16 @@ def main():
         subprocess.check_call(['python3', str(Path(__file__).resolve().parents[1] / 'make_data_disk.py'), str(disk)])
         import_disk = Path(temp) / 'TajImport.img'
         subprocess.check_call(['python3', str(Path(__file__).resolve().parents[1] / 'make_fat_disk.py'), str(import_disk)])
+        if args.usb:
+            boot = ['-usb', '-drive', f'file={args.image.resolve()},format=raw,if=none,id=usbboot,snapshot=on',
+                    '-device', 'usb-storage,drive=usbboot,bootindex=1']
+        elif args.iso:
+            boot = ['-cdrom', str(args.image.resolve()), '-boot', 'd']
+        else:
+            boot = ['-drive', f'file={args.image.resolve()},format=raw,if=floppy,snapshot=on', '-boot', 'a']
         proc = subprocess.Popen([
             qemu, '-drive', f'file={disk},format=raw,if=ide,index=0', '-drive', f'file={import_disk},format=raw,if=ide,index=1,snapshot=on', '-m', '32M', '-vga', 'std', '-display', 'none',
-            *(['-cdrom', str(args.image.resolve()), '-boot', 'd'] if args.iso else ['-drive', f'file={args.image.resolve()},format=raw,if=floppy,snapshot=on', '-boot', 'a']),
+            *boot,
             '-rtc', 'base=localtime', '-nic', f'user,model={args.nic}' + (',net=10.33.0.0/24' if args.http else ''),
             '-serial', 'stdio', '-monitor', 'none', '-qmp', f'unix:{qmp},server=on,wait=off',
             '-no-reboot', '-no-shutdown',
