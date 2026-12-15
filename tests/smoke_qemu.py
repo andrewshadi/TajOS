@@ -112,7 +112,7 @@ def main():
             command('worker stop', rb'Prime worker stopped')
             command('calc 12 * 5', rb'\r\n60\r\n')
             command('perf', rb'Dirty-span renderer')
-            command('storage', rb'TajData: persistent IDE image')
+            command('storage', rb'TajData: dedicated persistent ATA disk, LBA 0\r\n')
             command('open TajWrite', rb'Opening TajWrite')
             send(b'Smoke test document\x1d\x11')
             command('files', rb'Document1\.txt  19 bytes')
