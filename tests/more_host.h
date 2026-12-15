@@ -1,0 +1,19 @@
+static void test_more(void){
+ static u8 image[IMG_W*IMG_H];int w,h;
+ /* GIF89a 2x1, palette red/blue, clear/0/1/end. */
+ const u8 gif[]={ 'G','I','F','8','9','a',2,0,1,0,128,0,0,255,0,0,0,0,255,0x2c,0,0,0,0,2,0,1,0,0,2,2,0x44,0x0a,0,0x3b};
+ assert(image_decode(gif,sizeof gif,image,&w,&h)&&w==2&&h==1&&image[0]==im_rgb(255,0,0)&&image[1]==im_rgb(0,0,255));
+ for(unsigned n=0;n<sizeof gif-1;n++)assert(!gif_decode(gif,n,image,&w,&h));
+ u8 bmp[62]={0};bmp[0]='B';bmp[1]='M';bmp[10]=54;bmp[14]=40;bmp[18]=2;bmp[22]=1;bmp[26]=1;bmp[28]=24;bmp[56]=255;bmp[57]=255;
+ assert(image_decode(bmp,sizeof bmp,image,&w,&h)&&w==2&&h==1&&image[0]==im_rgb(255,0,0)&&image[1]==im_rgb(0,0,255));assert(!bmp_decode(bmp,61,image,&w,&h));bmp[30]=1;assert(!bmp_decode(bmp,sizeof bmp,image,&w,&h));bmp[30]=0;bmp[22]=255;bmp[23]=bmp[24]=bmp[25]=255;assert(bmp_decode(bmp,sizeof bmp,image,&w,&h));
+ {FILE*f=fopen("tests/native-pattern.gif","rb");assert(f);u8 data[8192];unsigned n=fread(data,1,sizeof data,f);fclose(f);assert(n<sizeof data&&gif_decode(data,n,image,&w,&h)&&w==64&&h==48);for(unsigned y=0;y<48;y++)for(unsigned x=0;x<64;x++){unsigned i=(x*13+y*17+(x*y)%37)%256;assert(image[y*IMG_W+x]==im_rgb(i,(i*3)%256,(i*7)%256));}for(unsigned i=0;i<n;i+=17){u8 old=data[i];data[i]^=0x80;gif_decode(data,n,image,&w,&h);data[i]=old;}}
+ puts("PASS: native GIF and BMP image decoding, interlaced 256-color GIF, malformed/truncated data");
+ char link[128];set_address("https://example.com/a/b/page?old=1");assert(resolve_link("../img.gif",link)&&eq(link,"https://example.com/a/img.gif"));assert(resolve_link("?new=1",link)&&eq(link,"https://example.com/a/b/page?new=1"));assert(resolve_link("/a/./b/../c/",link)&&eq(link,"https://example.com/a/c/"));assert(resolve_link("//cdn.example.com/a.png",link)&&eq(link,"https://cdn.example.com/a.png"));assert(resolve_link("../../../../",link)&&eq(link,"https://example.com/"));assert(resolve_link("https://example.com?x=1",link)&&eq(link,"https://example.com/?x=1"));assert(!resolve_link("javascript:alert(1)",link));assert(!resolve_link("https:///x",link));assert(!resolve_link("bad url",link));
+ puts("PASS: relative, query-only, scheme-relative, dot-segment and unsafe URL handling");
+ native_input_len=4;fs_copy(native_input,"test",4);native_reset_output();struct native_frame f={.vector=128,.eax=6};assert(!native_event(&f)&&f.eax==4);f.eax=7;f.ebx=65532;f.ecx=0;f.edx=4;assert(!native_event(&f)&&f.eax==4&&!memcmp(native_arena+65532,"test",4));f.eax=7;f.ebx=65533;assert(native_event(&f)&&native_status==3);f.eax=7;f.ebx=0;f.ecx=3;f.edx=2;assert(native_event(&f));native_input_len=0;
+ puts("PASS: read-only native input API and arena bounds");
+ fat_fixture=fopen("TajImport-test.img","r+b");assert(fat_fixture&&fat_mount(&fatvol,fixture_read,69632));struct fat_entry e;u8 buf[4096];assert(fat_lookup(&fatvol,"INPUT.TNA",&e)&&fat_readfile(&fatvol,&e,buf,sizeof buf)&&native_load(buf,e.size));assert(fat_copy_text(&fatvol,fixture_write,"DOCS/NOTES.TXT","COPY.TXT")==1);assert(fat_lookup(&fatvol,"COPY.TXT",&e)&&fat_readfile(&fatvol,&e,buf,sizeof buf)&&!memcmp(buf,"Nested FAT32 directory test.",28));assert(!fat_copy_text(&fatvol,fixture_write,"DOCS/NOTES.TXT","COPY.TXT"));assert(!fat_copy_text(&fatvol,fixture_write,"DEMO.TNA","BAD.TXT"));fatvol.read=0;fclose(fat_fixture);
+ puts("PASS: native input example on FAT32, nested-file copy, no overwrite or binary copy");
+ u8 low[]={ 'R','I','F','F',38,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,1,0,0x40,0x1f,0,0,0x40,0x1f,0,0,1,0,8,0,'d','a','t','a',2,0,0,0,0,255};struct wav_info v;assert(wav_info_parse(low,sizeof low,&v)&&v.rate==8000&&v.bits==8&&pcm_resample(&v)==24);for(int j=0;j<12;j++)assert(pcm_samples[j]==0x8000);for(int j=12;j<24;j++)assert(pcm_samples[j]==0x7f00);assert(!wav_info_parse(low,sizeof low-1,&v));v.rate=1;assert(!pcm_resample(&v));
+ puts("PASS: 8-bit WAV and 8kHz to 48kHz stereo resampling, malformed sample rate rejection");
+}

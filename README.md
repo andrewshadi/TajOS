@@ -1,0 +1,59 @@
+# TajOS 1.0
+
+**An independent graphical x86 operating system on a 1.44 MB floppy.**
+
+TajOS is written in freestanding C and GNU assembly, with human-directed AI-assisted development. It is intended for retro computing, operating-system education and resource-constrained machines. Its native networking needs no host browser, Linux kernel, Python helper or AI service at runtime.
+
+![Desktop](screenshots/1.0-desktop.png)
+![TajWeb fullscreen](screenshots/1.0-fullscreen.png)
+
+*Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
+
+## Features
+
+- 1,474,560-byte bootable floppy image; two-stage BIOS loader and preemptive kernel multitasking.
+- F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
+- TajWrite, TajSheets, TajFiles, TajWeb, TajFetch, games, utilities, eight wallpapers and six themes.
+- Native IPv4, DHCP, DNS, HTTP and TLS 1.2 with BearSSL certificate verification; HTML via Hubbub, basic embedded CSS, baseline JPEG, PNG, GIF, BMP and gzip.
+- Clean TajWeb home page with bookmarks. Offline diagnostics remain available at `taj://images` and `taj://demo`.
+- External bytecode and limited native x86 applications, C SDK, system calls, initial ring-3 execution and paging.
+- TajFS office file persistence on an explicitly prepared ATA disk or dedicated MBR partition; FAT32 reading and restricted writing on a marked demo disk.
+- PC speaker, AC97 audio, limited WAV playback, PCI/USB controller discovery, ping and DNS diagnostics.
+
+## Minimum and recommended requirements
+
+The 16 MiB RAM and 9 MiB VRAM figures are based on user-reported VirtualBox testing of the preceding development build, not certified physical hardware requirements. This final rebuild needs its own guest retest.
+
+| Component | Minimum / compatibility target | Recommended test configuration |
+| --- | --- | --- |
+| Processor | 32-bit x86 with CPUID; exact oldest CPU unverified | One x86 CPU core; RDRAND for HTTPS |
+| RAM | 16 MiB (bootloader requirement; previously VM-tested) | 128 MiB |
+| Graphics | VBE linear framebuffer, 1024×768 or 1280×1024; 9 MiB VRAM previously VM-tested | VBoxVGA, 64 MiB VRAM, 3D off |
+| Firmware | Legacy BIOS, bootable floppy or El Torito CD | Legacy BIOS, EFI off |
+| Boot storage | 1.44 MB floppy image or bootable ISO; no hard disk required | ISO plus dedicated data disk |
+| Persistent storage | Primary-master legacy ATA/IDE, 512-byte logical sectors, explicitly prepared 1 MiB data area | Separate disposable IDE virtual disk, or prepared MBR type DA partition |
+| Input | PS/2 keyboard and mouse or compatible emulation | PS/2 mouse |
+| Network (optional) | Supported wired Ethernet (RTL8139 or Intel 82540EM) | Intel PRO/1000 MT Desktop, NAT; hardware clock UTC |
+| Audio (optional) | PC speaker or supported AC97 | ICH AC97 |
+
+No native UEFI, general AHCI/NVMe, Wi-Fi or full USB device stack. Older CPUs without RDRAND cannot use the current native HTTPS implementation. Do not infer real-PC compatibility from VM tests.
+
+## Try it
+
+Download **TajOS-1.0.zip** or **TajOS-1.0.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+
+### Persistent documents and spreadsheets
+
+TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. The custom store is limited to 12 files of up to 4060 bytes each; Notes remains temporary. This is not a hard-disk installer or general filesystem.
+
+## Build and test
+
+On Debian-like hosts, install GCC/build-essential, binutils and Python 3. Run `make -j2 all iso` and `make test`. QEMU is needed for guest smoke tests. The source tree includes the C SDK, tests and GitHub Actions workflow. See [BUILD-TESTS.txt](BUILD-TESTS.txt) and [CHANGELOG.md](CHANGELOG.md).
+
+## Status and limitations
+
+User-reported VM tests on the preceding Web Update passed boot, basic apps, low-memory operation, network diagnostics and offline JPEG rendering. This final build passed host ASan/UBSan regression tests, including fullscreen and mock partition persistence; its new guest paths have not been tested in an emulator or on physical hardware. Native applications, memory isolation, disk reliability and physical drivers need dedicated testing. JavaScript, SVG/WebP/progressive JPEG, full USB and advanced web compatibility remain incomplete. Do not enter sensitive information or use valuable disks. Keep backups and report bugs with exact steps and VM settings.
+
+See [LICENSE](LICENSE), [FONT-LICENSE](FONT-LICENSE) and bundled upstream license notices.
+
+The 1.0 release is a renumbering of the completed development build; older development notes and archived screenshots may retain previous numbering.

@@ -1,0 +1,40 @@
+name: TajOS build and tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and emulator dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential binutils python3 qemu-system-x86
+      - name: Build image
+        run: make -j2 && make iso
+      - name: Host regression tests
+        run: make test && python3 tests/test_iso.py && python3 tests/test_bridge.py && python3 tests/test_storage_export.py
+      - name: Real QEMU boot and hardware smoke test
+        run: |
+          make smoke
+          python3 tests/smoke_qemu.py TajOS.iso --iso
+      - name: Upload bootable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: TajOS-1.0
+          path: |
+            TajOS.img
+            TajOS.iso
+  http-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential binutils python3 qemu-system-x86
+      - run: make -j2 && make iso
+      - run: |
+          make smoke-http
+          python3 tests/smoke_qemu.py TajOS.img --http --nic e1000

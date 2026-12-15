@@ -1,0 +1,16 @@
+*.o
+*.bin
+*.elf
+*.img
+*.ppm
+test_gui
+__pycache__/
+*.pyc
+
+*.iso
+
+.venv/
+visual-host-fixture.png
+
+port/obj-*/
+port/bearssl.a

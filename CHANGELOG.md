@@ -1,0 +1,116 @@
+## 1.3 — release preparation
+
+- Responsive native client layouts, drag-to-resize normal windows, F11 fullscreen, and browser text reflow; Escape restores.
+- Clean TajWeb home and connection labels.
+- Explicit dedicated MBR partition storage on primary ATA, with marker checks and empty-region initialization.
+- User-reported 16 MiB RAM / 9 MiB VRAM tests on previous Web Update; final build host tests pass, guest retest pending.
+
+## 1.3 — TajWeb image update
+
+- Native baseline JPEG via TJpgDec R0.03; direct image preview; up to 12 images and image redirects; longer image URLs; larger PNG/GIF/BMP input; basic lazy data-src handling.
+- Duktape source and a host-only prototype included; no guest JavaScript yet.
+
+## 1.3 integrated upgrade
+
+- Native GIF/BMP, improved URL resolution, HTTPS default.
+- Read-only native application input and SDK example; integer-only native mode.
+- Restricted FAT32 text copy; expanded PCM WAV formats and duration.
+- Host regression tests pass; guest execution remains unverified.
+
+## 1.3 consolidated build
+
+- Native C SDK, bounded text/canvas/timer syscalls; external demos.
+- Experimental Intel AC97 PCM output and bounded WAV playback.
+- PCI/USB controller discovery, DNS and ICMP diagnostics.
+- FAT32 text display and marked-volume root rename.
+- Larger web render/link buffers.
+- Host tests passed; VM boot/hardware paths still unverified.
+
+## 1.3 Expanded (development build)
+
+- Two-stage BIOS loader, high-memory kernel, checksum and 2,875-sector kernel budget.
+- Relocated paging and BSS; minimum 16 MiB BIOS-reported RAM.
+- Bounded embedded CSS, 256 KiB Hubbub input, 4 MiB parser arena.
+- Host tests pass; actual VM boot pending. See EXPANDED.md.
+
+# TajOS 1.0 — Advanced Systems Preview
+
+- Native TNA1 x86 applications, CPL3, bounded segments, paging, limited syscall ABI and watchdog; VM testing pending.
+- FAT32 directory traversal and guarded new-file export to marked demo disk.
+- Native gzip decoding and explicit plain HTTP framing.
+- Extended sanitizer and QEMU smoke coverage; QEMU not available locally.
+
+# TajOS 1.0 — Systems Preview
+
+- Read-only FAT32 on primary IDE slave; ASCII text import to TajWrite.
+- External TJB1 bytecode interpreter with bounded execution.
+- CPU exception diagnostics and timer-driven PC-speaker tone.
+- Larger Hubbub tokenizer input limit; retained native TLS and existing apps.
+- Sanitized host tests and ISO validation pass; VM and physical hardware validation pending.
+
+# TajOS 1.2 — Native Web Edition
+
+- Eight selectable wallpapers (seven new), independent of six themes.
+- Native TLS 1.2 via BearSSL, 45 trust roots, 2 MiB HTTP response buffer, upstream Hubbub tokenizer.
+- Default launchers require no external web helper. JavaScript and full NetSurf rendering remain unsupported.
+- Host regression tests and ISO structure verified; final VM boot and physical hardware remain unverified.
+
+## TLS Lab — larger responses
+
+- Increase HTTP(S) download buffer to 2 MiB.
+- Expand selected public trust roots to 45.
+- Improve TLS failure diagnostics and read timeout.
+- Keep boot image at 1.44 MB.
+
+## 1.1 native graphics preview
+
+- Native PNG decoder and HTTP image fetching; limited inline CSS colors and horizontal rules.
+- HTTP redirects (HTTPS destination reported as unsupported), chunked body decoding and longer receive timeout.
+- Offline `taj://demo` renderer self-test. No host helper in the standard launcher.
+- Host-side tests pass; live image transfer and physical boot unverified.
+
+# Changelog
+
+## 1.1 — Standalone networking preview
+
+- Native DHCPv4 lease configuration and subnet-aware IPv4/DNS routing, removing hard-coded guest NAT addresses for native HTTP.
+- Native HTML heading/list/link layout and clear HTTPS unsupported message.
+- Default launchers no longer start Chromium or Python helpers; previous host-assisted mode is opt-in.
+- Host packet/parser/routing and GUI regression tests added; live network and real-hardware tests pending.
+
+## 1.1 — Office Edition
+
+- Minimal centered `TajOS` wallpaper wordmark.
+- Decode both Windows/Super PS/2 keys for the launcher, ignore repeats and releases, disable F9, retain Alt+Space and APPS as fallbacks.
+
+- Added native TajWrite, TajSheets and TajFiles.
+- Added marked optional TajData IDE storage, host export and regression tests.
+- Expanded bootloader kernel capacity across 64 KiB boundaries; floppy image unchanged.
+- Retained graphical browser and other existing applications.
+
+### Browser and system improvements
+- Added optional host Chromium visual HTTPS mode with real HTML/CSS and images, screenshot compression, scrolling and clickable link hit-testing.
+- Retained text-only mode and native HTTP; no JavaScript, video, forms or logins.
+- Increased response buffer and added bounds-checked 216-color decoder.
+- Updated internal version to 1.1 and retained shutdown and TajFetch.
+- Local rendering and host regression tests pass. Full VM graphical transfer and live sites unverified.
+
+### Power and system information
+- Added desktop Power button and shutdown confirmation, plus shutdown/poweroff commands.
+- Renamed the native hardware command to `tajfetch`.
+- Added optional host-assisted HTTPS text browsing with a loopback Python gateway; native HTTP remains available.
+- Host tests pass; VM boot, power-off and live internet remain unverified.
+
+## 1.0 — Initial public release candidate
+
+- Custom 32-bit x86 BIOS bootloader and freestanding C/assembly kernel.
+- Graphical 1280×1024 desktop with fallback, six themes, dirty-region rendering and window controls.
+- Three preemptive kernel threads, searchable launcher and ten built-in applications including Snake and Tic-Tac-Toe.
+- Hardware RTC clock, native tajfetch hardware report, command history and diagnostics.
+- TajWeb experimental plain HTTP browser with RTL8139 and Intel 82540EM drivers.
+- Bootable floppy image and El Torito ISO, QEMU launch scripts and VirtualBox setup documentation.
+- Automated host tests and QEMU CI configuration. VM integration testing remains pending.
+
+## Native TLS lab
+- Experimental native BearSSL TLS 1.2 with limited public CA roots, UTC RTC and RDRAND requirements.
+- Retains Hubbub and limited native graphics. No full NetSurf port.

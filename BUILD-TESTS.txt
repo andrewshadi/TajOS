@@ -1,0 +1,38 @@
+TajOS 1.0 — responsive window correction
+Host ASan/UBSan tests and freestanding build; actual guest retest pending.
+Kernel: 525664 bytes; 1027 sectors; limit: 1472000 bytes; image: 1474560 bytes
+ISO: 1521664 bytes, boot catalog LBA 22, floppy image LBA 23
+PASS: HTTP response boundaries, truncation, chunk termination, conflicting lengths
+PASS: bounded TCP receive stream, duplicate overlap, gaps, window, FIN, sequence wrap
+PASS: DHCP ACK parsing, malformed packet rejection, subnet routing
+PASS: eight wallpapers, mouse selection, keyboard cycle and shell selection
+PASS: actual NetSurf Hubbub tokenization, numeric and named HTML entities, decoded link attributes, script suppression
+PASS: 1 MiB response, truncation and 2 MiB limit
+Mouse move: 1792 of 1310720 physical pixels rewritten (7168 bytes in 32-bit mode)
+PASS: left/right Super make, break, repeat, F9 disabled, F10 retained, Alt+Space fallback
+PASS: native PNG stored/fixed/dynamic compression, malformed image rejection, native styled HTML and image rendering, HTTP redirects, offline self-test
+PASS: native documents, editing, spreadsheet arithmetic/SUM/error/cycles, file rename/delete, RAM mode, marked disk guard and simulated persistent reload
+PASS: external bytecode file, arithmetic/output, malformed code, instruction budget and stack bounds
+PASS: native loader, syscall dispatch, flags masking, output cap, exception and timer wraparound (host logic only)
+PASS: relocated kernel paging, 16 MiB low mappings and isolated arena (host logic only)
+PASS: FAT32 marked-volume export, 8-cluster chain, FAT mirrors, empty file, duplicate and unsafe name/volume rejection
+PASS: FAT32 actual image, MBR, lookup, read/import, bounds, malformed BPB, invalid cluster, cyclic chain and I/O failure
+PASS: PC speaker tone validation and timer wraparound
+PASS: ICMP echo packet and checksum validation
+PASS: WAV parser, mono-to-stereo conversion, malformed RIFF and DMA buffer size validation
+PASS: native text syscall, bounded canvas, timer and syscall budget
+PASS: actual C SDK binaries on FAT32, root rename, duplicate and unsafe path rejection
+PASS: native GIF and BMP image decoding, interlaced 256-color GIF, malformed/truncated data
+PASS: relative, query-only, scheme-relative, dot-segment and unsafe URL handling
+PASS: read-only native input API and arena bounds
+PASS: native input example on FAT32, nested-file copy, no overwrite or binary copy
+PASS: 8-bit WAV and 8kHz to 48kHz stereo resampling, malformed sample rate rejection
+PASS: native gzip/DEFLATE stored/fixed/compressed fixtures, checksum, truncation, expansion bound and HTML response decoding
+PASS: embedded CSS tag/class/id selectors, specificity, inline override, unsupported rule skipping and reset
+PASS: upstream Hubbub tokenizer on 214 KiB HTML input
+PASS: native client layouts for all 13 apps in normal/maximized/fullscreen at both resolutions, actual F11 scancode, full-size calculator/paint/spreadsheet edge clicks, browser paragraph reflow and links, restore geometry
+PASS: MBR opt-in physical storage, nonzero data refusal, persistence on reload, other partition unchanged, changed marker/type, overlap and GPT refusal
+PASS: upstream TJpgDec baseline color/grayscale JPEG, large PNG, truncated/progressive rejection, 12 images, lazy data-src, relative redirects, TLS downgrade rejection, long CDN paths
+PASS: games, maximize/fullscreen/restore, fallback display, RTC BCD/binary, 12/24-hour, dirty spans, scheduler idle skipping, launcher, shell commands/history/scrollback, original GUI/browser/paint regression tests
+
+Version 1.0 relabel: rebuilt floppy and ISO and reran host ASan/UBSan regression tests successfully. No new emulator or physical hardware boot test. Some archived screenshots retain earlier version labels.
