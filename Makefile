@@ -53,6 +53,10 @@ smoke: TajOS.img
 smoke-http: TajOS.img
 	python3 tests/smoke_qemu.py TajOS.img --http
 
+.PHONY: legacy
+legacy: TajOS.img
+	python3 build_legacy.py
+
 .PHONY: usb
 usb: TajOS-USB.img
 TajOS-USB.img: TajOS.img build_usb.py

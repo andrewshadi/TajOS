@@ -25,6 +25,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--iso', action='store_true')
     modes.add_argument('--usb', action='store_true')
+    parser.add_argument('--expect-display', choices=['640x480','800x600'])
     args = parser.parse_args()
     qemu = shutil.which('qemu-system-i386')
     if not qemu:
@@ -126,7 +127,9 @@ def main():
                     time.sleep(0.1)
                 raise AssertionError(f'Guest fullscreen corner did not become {color!r}')
             normal = wait_corner(bytes((5, 11, 20)))
-            assert normal in ((1920,1080),(1600,900),(1280,720),(1280,1024),(1024,768))
+            assert normal in ((1920,1080),(1600,900),(1280,720),(1280,1024),(1024,768),(800,600),(640,480))
+            if args.expect_display:
+                assert normal == tuple(map(int, args.expect_display.split('x')))
             qmp_call('human-monitor-command', {'command-line': 'sendkey f11'})
             assert wait_corner(bytes((15, 26, 44))) == normal
             qmp_call('human-monitor-command', {'command-line': 'sendkey esc'})

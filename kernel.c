@@ -17,8 +17,14 @@ static inline u8 inb(u16 p){u8 v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));r
 static int W=MAX_W,H=MAX_H;
 /* Keep legacy host-test defaults; reserve space for advertised widescreen modes. */
 #define FRAME_W 960
-#define FRAME_H 540
-static u8 frame[FRAME_W*FRAME_H];
+#define FRAME_H 600
+static int video_scale=2;
+#ifdef TAJ_HOST_TEST
+#define VIDEO_BUFFER
+#else
+#define VIDEO_BUFFER __attribute__((section(".video_buffers"),aligned(16)))
+#endif
+static u8 frame[FRAME_W*FRAME_H] VIDEO_BUFFER;
 static unsigned row,col;
 #define TC 50
 #define TR 16
@@ -182,7 +188,7 @@ static int mouse_cmd(u8 b){ctl(0xd4);data(b);return wait_out()&&inb(0x60)==0xfa;
 static void mouse_init(void){ctl(0xad);ctl(0xa8);for(int i=0;i<32&&(inb(0x64)&1);i++)inb(0x60);ctl(0x20);if(wait_out()){u8 c=inb(0x60);ctl(0x60);data((c|0x40)&~0x23);}mouse_cmd(0xf6);mouse_cmd(0xf4);ctl(0xae);}
 static void init(void){
 #ifndef TAJ_HOST_TEST
- volatile u16 *mode=(volatile u16*)0x5000;W=mode[9]/2;H=mode[10]/2;
+ volatile u16 *mode=(volatile u16*)0x5000;video_scale=mode[9]<=800?1:2;W=mode[9]/video_scale;H=mode[10]/video_scale;
 #endif
  for(int i=0;i<216;i++){palette[20+i][0]=(i/36)*51;palette[20+i][1]=((i/6)%6)*51;palette[20+i][2]=(i%6)*51;}serial_init();rtc_refresh();clear();banner();puts("taj> ");browser_home();paint_clear();snake_reset();ttt_reset();fs_init();apply_theme();}
 #ifndef TAJ_HOST_TEST

@@ -12,7 +12,7 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 ## Features
 
 - 1,474,560-byte bootable floppy image; two-stage BIOS loader and preemptive kernel multitasking.
-- Widescreen VBE modes (1920×1080, 1600×900 or 1280×720 when advertised), with legacy 1280×1024/1024×768 fallback. F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
+- Widescreen VBE modes (1920×1080, 1600×900 or 1280×720 when advertised), with legacy 1280×1024/1024×768/800×600/640×480 fallback. Run `make legacy` for forced 640×480 and 800×600 floppy images; these use native 1× rendering. F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
 - TajWrite, TajSheets, TajFiles, TajWeb, TajFetch, games, utilities, eight wallpapers and six themes.
 - Native IPv4, DHCP, DNS, HTTP and TLS 1.2 with BearSSL certificate verification; HTML via Hubbub, basic embedded CSS, baseline JPEG, PNG, GIF, BMP and gzip.
 - Clean TajWeb home page with bookmarks. Offline diagnostics remain available at `taj://images` and `taj://demo`.

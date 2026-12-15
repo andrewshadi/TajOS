@@ -231,9 +231,15 @@ real_again:
     jz legacy_video
     movl %eax,mode_list
     movw $0,video_choice
+    cmpw $0,forced_video
+    je next_resolution
+    movw $6,video_choice
+    cmpw $640,forced_video
+    je next_resolution
+    movw $5,video_choice
 next_resolution:
     movw video_choice,%bx
-    cmpw $3,%bx
+    cmpw $7,%bx
     jae legacy_video
     shlw $2,%bx
     movw wide_sizes(%bx),%ax
@@ -264,10 +270,17 @@ mode_ptr_ok:
     jnc video_ok
     jmp next_mode
 next_resolution_done:
+    cmpw $0,forced_video
+    jne video_error
     incw video_choice
     jmp next_resolution
 legacy_video:
     xorw %ax,%ax
+    movw %ax,%ds
+    cmpw $640,forced_video
+    je legacy_640
+    cmpw $800,forced_video
+    je legacy_800
     movw %ax,%ds
     movw $0x11b,mode
     movw $1280,wanted_w
@@ -280,6 +293,22 @@ smaller_video:
     movw $0x118,mode
     movw $1024,wanted_w
     movw $768,wanted_h
+    call query_video
+    jc legacy_800
+    call set_video_mode
+    jnc video_ok
+legacy_800:
+    movw $0x115,mode
+    movw $800,wanted_w
+    movw $600,wanted_h
+    call query_video
+    jc legacy_640
+    call set_video_mode
+    jnc video_ok
+legacy_640:
+    movw $0x112,mode
+    movw $640,wanted_w
+    movw $480,wanted_h
     call query_video
     jc video_error
     call set_video_mode
@@ -400,7 +429,7 @@ gdt_descriptor:
     .word gdt_end-gdt-1
     .long gdt
 mode: .word 0
-wide_sizes: .word 1920,1080,1600,900,1280,720
+wide_sizes: .word 1920,1080,1600,900,1280,720,1280,1024,1024,768,800,600,640,480
 wanted_w: .word 0
 wanted_h: .word 0
 video_choice: .word 0
@@ -425,6 +454,8 @@ dap:
     .byte 0x10,0
     .word 0,0,0x1000
     .quad 0
+.org 2038
+forced_video: .word 0
 .org 2040
 .word 0x4a54
 kernel_end_lba: .word 0
