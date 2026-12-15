@@ -58,7 +58,7 @@ static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f1
 static void spaces(const char**p){while(**p==' ')(*p)++;}
 static int parse(const char**p,int*v){spaces(p);int sign=1,n=0,d=0;if(**p=='-'){sign=-1;(*p)++;}while(**p>='0'&&**p<='9'){if(n>1000)return 0;n=n*10+*(*p)++-'0';d++;}if(!d||n>10000)return 0;*v=n*sign;return 1;}
 static void calc(const char*p){int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){puts("Division by zero.\n");return;}r=a/b;break;default:goto bad;}number(r);putc('\n');return;bad:puts("Usage: calc 12 * 5 (integers -10000 to 10000)\n");}
-static void banner(void){puts("\n  T A J O S   /   1.0\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
+static void banner(void){puts("\n  T A J O S   /   1.1\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
 static void halt(void){for(;;)__asm__ volatile("cli; hlt");}
 static void command(const char*s);
 static int power_open, power_requested;
@@ -140,7 +140,7 @@ static void draw(void){
  apply_theme();
  int full=app&&windows[app].maximized==2;
  if(!full){wallpaper_draw();
- rect(0,0,W,17,19);rect(0,16,W,1,4);text(8,4,"TAJ / OS",15);button(W-300,1,67,"Power");text(W-222,4,"DESKTOP 1.0",6);char stamp[16],day[16];date_text(day);text(W-144,4,day,6);clock_text(stamp,clock_12h);text(W-6-6*(int)nlen(stamp),4,stamp,10);
+ rect(0,0,W,17,19);rect(0,16,W,1,4);text(8,4,"TAJ / OS",15);button(W-300,1,67,"Power");text(W-222,4,"DESKTOP 1.1",6);char stamp[16],day[16];date_text(day);text(W-144,4,day,6);clock_text(stamp,clock_12h);text(W-6-6*(int)nlen(stamp),4,stamp,10);
  for(int a=1;a<=APPS;a++){int x=icon_x(a),y=icon_y(a);if(app==a)box(x,y,61,34,2,4);icon(x+18,y+3,a);text(x+(61-6*(int)nlen(names[a]))/2,y+21,names[a],7);}
  }
  if(full)draw_window(app);else for(int i=0;i<nz;i++)if(windows[zorder[i]].visible&&windows[zorder[i]].maximized!=2)draw_window(zorder[i]);

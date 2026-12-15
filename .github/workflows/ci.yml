@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish TajOS 1.1 after all checks pass'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -27,7 +33,7 @@ jobs:
       - name: Upload bootable image
         uses: actions/upload-artifact@v4
         with:
-          name: TajOS-1.0
+          name: TajOS-1.1
           path: |
             TajOS.img
             TajOS.iso
@@ -44,3 +50,51 @@ jobs:
       - run: |
           make smoke-http
           python3 tests/smoke_qemu.py TajOS.img --http --nic e1000
+  package-release:
+    needs: [build-and-smoke, http-integration]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TajOS-1.1
+          path: images
+      - name: Package verified binaries and source
+        run: |
+          set -eu
+          mkdir -p release bundle
+          cp images/TajOS.img release/TajOS-1.1.img
+          cp images/TajOS.iso release/TajOS-1.1.iso
+          cp images/TajOS-USB.img release/TajOS-1.1-USB.img
+          git archive --format=zip --prefix=TajOS-1.1/ HEAD > release/TajOS-1.1-Source.zip
+          git archive HEAD | tar -x -C bundle
+          cp images/*.img images/*.iso bundle/
+          (cd bundle && zip -qr ../release/TajOS-1.1.zip .)
+          (cd release && sha256sum *.img *.iso *.zip > TajOS-1.1-Checksums.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TajOS-1.1-release
+          path: release/
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
+    needs: package-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TajOS-1.1-release
+          path: release
+      - name: Publish new release without overwriting existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          (cd release && sha256sum -c TajOS-1.1-Checksums.txt)
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            echo 'TajOS 1.1 already exists; refusing to overwrite'
+            exit 1
+          fi
+          gh release create v1.1.0 release/* --target "$GITHUB_SHA" --title "TajOS 1.1" --notes-file RELEASE-1.1.md --latest

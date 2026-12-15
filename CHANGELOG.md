@@ -1,3 +1,11 @@
+# TajOS 1.1 — Display and USB Update
+
+- BIOS USB-HDD boot image alongside the original 1.44 MB floppy and ISO.
+- Boot-time display selection: seven resolutions from 640×480 to 1920×1080, subject to VBE support.
+- Native Paint canvas viewport, continuous strokes and top-aligned terminal history.
+- F11 fullscreen, Escape restore, and guest framebuffer tests.
+- Physical hardware support remains experimental; native UEFI and USB device drivers are not included.
+
 ## 1.3 — release preparation
 
 - Responsive native client layouts, drag-to-resize normal windows, F11 fullscreen, and browser text reflow; Escape restores.

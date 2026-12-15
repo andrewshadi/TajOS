@@ -1,4 +1,4 @@
-# TajOS 1.0
+# TajOS 1.1
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -40,7 +40,7 @@ No native UEFI, general AHCI/NVMe, Wi-Fi or full USB device stack. Older CPUs wi
 
 ## Try it
 
-Download **TajOS-1.0.zip** or **TajOS-1.0.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.1.zip** or **TajOS-1.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
 
 ### USB boot (legacy BIOS)
 
@@ -65,8 +65,8 @@ On Debian-like hosts, install GCC/build-essential, binutils and Python 3. Run `m
 
 ## Status and limitations
 
-User-reported VM tests on the preceding Web Update passed boot, basic apps, low-memory operation, network diagnostics and offline JPEG rendering. This final build passed host ASan/UBSan regression tests, including fullscreen and mock partition persistence; its new guest paths have not been tested in an emulator or on physical hardware. Native applications, memory isolation, disk reliability and physical drivers need dedicated testing. JavaScript, SVG/WebP/progressive JPEG, full USB and advanced web compatibility remain incomplete. Do not enter sensitive information or use valuable disks. Keep backups and report bugs with exact steps and VM settings.
+User-reported VM tests on the preceding Web Update passed boot, basic apps, low-memory operation, network diagnostics and offline JPEG rendering. See the GitHub Actions results for host and QEMU validation of this release. Physical hardware remains unverified. Native applications, memory isolation, disk reliability and physical drivers need dedicated testing. JavaScript, SVG/WebP/progressive JPEG, full USB and advanced web compatibility remain incomplete. Do not enter sensitive information or use valuable disks. Keep backups and report bugs with exact steps and VM settings.
 
 See [LICENSE](LICENSE), [FONT-LICENSE](FONT-LICENSE) and bundled upstream license notices.
 
-The 1.0 release is a renumbering of the completed development build; older development notes and archived screenshots may retain previous numbering.
+The 1.0 release remains available; older development notes and archived screenshots may retain previous numbering.
