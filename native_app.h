@@ -79,7 +79,7 @@ static void native_run(const char*args){static u8 file[NATIVE_MAX];struct fat_en
  if(!native_status)puts("Native program exited normally.\n");
  else if(native_status==1){char s[12];digits(s,native_fault);puts("Native program fault vector ");puts(s);putc('\n');}
  else if(native_status==2)puts("Native program timed out.\n");else puts("Native syscall/output limit.\n");
- if(!native_status&&native_drew){fs_copy(painting,native_canvas,sizeof native_canvas);launch(8);}
+ if(!native_status&&native_drew){paint_import_native(&native_canvas[0][0]);launch(8);}
  fs_zero(native_arena,sizeof native_arena);fs_zero(native_input,sizeof native_input);native_input_len=0;
 #else
  puts("Native execution requires the x86 guest.\n");
