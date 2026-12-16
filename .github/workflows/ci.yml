@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        bus: [ide, ahci]
+        bus: [ide, ahci, usb]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential binutils python3 qemu-system-x86

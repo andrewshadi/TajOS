@@ -101,6 +101,7 @@ static int hit(int x,int y,int w,int h);
 #include "native_app.h"
 #include "paging.h"
 #include "hardware.h"
+#include "usb.h"
 #include "net_diag.h"
 static const char *prefs_status="Ctrl+S saves notes and settings";
 static void prefs_load(void){
