@@ -8,7 +8,7 @@ static int fat_export_name(const char*s,u8 out[11]){
  if(!n||!same_ci(s,".TXT"))return 0;out[8]='T';out[9]='X';out[10]='T';return 1;
 }
 static void fat_put32(u8*p,u32 v){for(unsigned i=0;i<4;i++)p[i]=v>>(8*i);}
-static int fat_marked_demo(const struct fat_volume*v){u8 b[512];if(!v->read||v->base||v->total!=69632||v->fat!=32||v->data!=1120||v->spc!=1||v->root!=2||!v->read(0,b))return 0;
+static int fat_marked_demo(const struct fat_volume*v){u8 b[512];if(!v->read||v->bits!=32||v->base||v->total!=69632||v->fat!=32||v->data!=1120||v->spc!=1||v->root!=2||!v->read(0,b))return 0;
  const char*m="TAJOS   ";for(int i=0;i<8;i++)if(b[i+3]!=m[i])return 0;
  return b[510]==0x55&&b[511]==0xaa&&fat32le(b+67)==0x54414a13u&&b[16]==2&&fat32le(b+36)==544&&fat16(b+40)==0&&fat16(b+48)==1&&fat16(b+50)==6;
 }
@@ -32,7 +32,7 @@ static int fat_export_text(const struct fat_volume*v,fat_writer wr,const char*na
  return wr(1120,root)?1:-1;
 }
 #ifndef TAJ_HOST_TEST
-static int fat_ide_write(u32 lba,void*buf){if(lba>=fat_disk_capacity)return 0;outb(0x1f6,0xf0|((lba>>24)&15));for(int i=0;i<4;i++)inb(0x3f6);if(!ata_wait(0))return 0;outb(0x1f2,1);outb(0x1f3,lba);outb(0x1f4,lba>>8);outb(0x1f5,lba>>16);outb(0x1f7,0x30);for(int i=0;i<4;i++)inb(0x3f6);if(!ata_wait(1))return 0;u8*p=buf;for(int i=0;i<512;i+=2)outw(0x1f0,(u16)p[i]|((u16)p[i+1]<<8));if(!ata_wait(0))return 0;outb(0x1f7,0xe7);for(int i=0;i<4;i++)inb(0x3f6);return ata_wait(0);}
+static int fat_ide_write(u32 lba,void*buf){return fat_drive>=0&&fat_drive!=fs_drive&&block_io(fat_drive,lba,buf,1);}
 #endif
 static void fat_export_doc(const char*name){
 #ifndef TAJ_HOST_TEST
@@ -70,3 +70,4 @@ static void fat_copy_cmd(const char*s){char src[128];unsigned n=0;while(*s&&*s!=
  (void)src;puts("Requires real guest.\n");
 #endif
 }
+

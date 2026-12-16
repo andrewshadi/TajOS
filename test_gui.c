@@ -14,6 +14,7 @@ static void snap(const char*name){draw();FILE*f=fopen(name,"wb");assert(f);fprin
 static void point(int x,int y){mx=x;my=y;click();}
 static void place(int a,int x,int y){launch(a);windows[a].x=wx=x;windows[a].y=wy=y;}
 #include "tests/fat_host.h"
+#include "tests/storage_v2_host.h"
 #include "tests/max_host.h"
 #include "tests/more_host.h"
 #include "tests/gzip_fixture.h"
@@ -87,5 +88,7 @@ int main(void){
  puts("PASS: native client layouts for all 13 apps in normal/maximized/fullscreen at seven resolutions, F11 make/break and repeat suppression, full-size calculator/paint/spreadsheet edge clicks, browser paragraph reflow and links, restore geometry"); }
  /* Mock a real MBR disk: ordinary partition and one designated data area. */
  memset(mock_disk,0,sizeof mock_disk);mock_disk[510]=0x55;mock_disk[511]=0xaa;u8 *part=mock_disk+446;part[4]=0x83;part[8]=1;part[12]=100;part+=16;part[4]=0xda;part[9]=8;part[13]=8;memset(mock_disk+512,0x5a,100*512);fs_init();assert(!disk_ready);mock_disk[2049*512]=0x7f;assert(!fs_prepare());mock_disk[2049*512]=0;assert(fs_prepare()&&fs_base==2048&&disk_ready);assert(fs_save(0,1,"Physical disk","hello",5)==2);fs_init();assert(fs_base==2048&&fs_find("Physical disk",1)==0&&!memcmp(files[0].data,"hello",5));for(int i=512;i<101*512;i++)assert(mock_disk[i]==0x5a);assert(mock_disk[510]==0x55&&mock_disk[511]==0xaa);part[4]=0x83;assert(!fs_rename(0,"Blocked"));part[4]=0xda;part[9]=0;part[8]=50;fs_init();assert(!disk_ready&&!fs_prepare());part[9]=8;part[8]=0;mock_disk[446+4]=0xee;fs_init();assert(!disk_ready&&!fs_prepare());puts("PASS: MBR opt-in physical storage, nonzero data refusal, persistence on reload, other partition unchanged, changed marker/type, overlap and GPT refusal");
+ test_storage_v2();test_small_fat();
  test_web_upgrade();
  puts("PASS: games, maximize/fullscreen/restore, fallback display, RTC BCD/binary, 12/24-hour, dirty spans, scheduler idle skipping, launcher, shell commands/history/scrollback, original GUI/browser/paint regression tests");return 0;}
+

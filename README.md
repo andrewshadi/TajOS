@@ -1,4 +1,4 @@
-# TajOS 1.1.1
+# TajOS 1.2
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -17,7 +17,7 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 - Native IPv4, DHCP, DNS, HTTP and TLS 1.2 with BearSSL certificate verification; HTML via Hubbub, basic embedded CSS, baseline JPEG, PNG, GIF, BMP and gzip.
 - Clean TajWeb home page with bookmarks. Offline diagnostics remain available at `taj://images` and `taj://demo`.
 - External bytecode and limited native x86 applications, C SDK, system calls, initial ring-3 execution and paging.
-- TajFS office file persistence on an explicitly prepared ATA disk or dedicated MBR partition; FAT32 reading and restricted writing on a marked demo disk.
+- TajFS v2: 64 office files, saved notes/settings, checksummed dual-copy commits and interrupted-write recovery; backward-compatible v1 support. FAT12/16/32 reads and restricted FAT32 demo-disk export.
 - PC speaker, AC97 audio, limited WAV playback, PCI/USB controller discovery, ping and DNS diagnostics.
 
 ## Minimum and recommended requirements
@@ -31,20 +31,20 @@ The 16 MiB RAM and 9 MiB VRAM figures are based on user-reported VirtualBox test
 | Graphics | VBE linear framebuffer, 1024×768 or 1280×1024 fallback; supported widescreen modes preferred; 9 MiB VRAM previously VM-tested | VBoxVGA, 64 MiB VRAM, 3D off |
 | Firmware | Legacy BIOS, bootable floppy or El Torito CD | Legacy BIOS, EFI off |
 | Boot storage | 1.44 MB floppy image or bootable ISO; no hard disk required | ISO plus dedicated data disk |
-| Persistent storage | Primary-master legacy ATA/IDE, 512-byte logical sectors, explicitly prepared 1 MiB data area | Separate disposable IDE virtual disk, or prepared MBR type DA partition |
+| Persistent storage | All four legacy IDE positions; first BIOS-configured PCI AHCI controller, ports 0–7; 512-byte logical sectors | Separate disposable IDE/SATA virtual disk, or prepared MBR type DA partition |
 | Input | PS/2 keyboard and mouse or compatible emulation | PS/2 mouse; F9 keyboard pointer |
 | Network (optional) | Supported wired Ethernet (RTL8139 or Intel 82540EM) | Intel PRO/1000 MT Desktop, NAT; hardware clock UTC |
 | Audio (optional) | PC speaker or supported AC97 | ICH AC97 |
 
-No native UEFI, general AHCI/NVMe, Wi-Fi or full USB device stack. Older CPUs without RDRAND cannot use the current native HTTPS implementation. Do not infer real-PC compatibility from VM tests.
+No native UEFI, NVMe, Wi-Fi, USB mass storage or full USB device stack. AHCI support is limited to the first compatible controller and 512-byte logical sectors; physical hardware remains unverified. Older CPUs without RDRAND cannot use the current native HTTPS implementation. Do not infer real-PC compatibility from VM tests.
 
 ## Try it
 
-Download **TajOS-1.1.1.zip** or **TajOS-1.1.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, and demonstration data images. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.2.zip** or **TajOS-1.2.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
 
 ### Input compatibility and crash reporting
 
-Use a PS/2 mouse or firmware USB legacy mouse emulation if the PC provides it. In VirtualBox select PS/2 Mouse instead of USB Tablet. Native USB HID mice/tablets and touchpads using USB or I2C are not supported by this hotfix. Press F9, use arrows and Enter to move/click, and press F9 or Esc to exit. `mouseinfo` displays controller readiness, coordinates, packets and input errors. If a kernel fault appears, send a photograph of the entire fault screen, including vector, error code, EIP and CR2 if displayed, and the PC/VM model.
+Use a PS/2 mouse or firmware USB legacy mouse emulation if the PC provides it. In VirtualBox select PS/2 Mouse instead of USB Tablet. Native USB HID mice/tablets and touchpads using USB or I2C are not supported by this release. Press F9, use arrows and Enter to move/click, and press F9 or Esc to exit. `mouseinfo` displays controller readiness, coordinates, packets and input errors. If a kernel fault appears, send a photograph of the entire fault screen, including vector, error code, EIP and CR2 if displayed, and the PC/VM model.
 
 ### USB boot (legacy BIOS)
 
@@ -57,15 +57,15 @@ USB-HDD support. Native UEFI and Secure Boot are not supported. The loader
 uses BIOS EDD reads; this does not add a native USB driver to TajOS.
 The partition is a raw OS partition, not a mountable FAT filesystem.
 QEMU USB boot passed the full guest smoke test; physical machines are not yet verified. Widescreen and F11 changes are covered by guest framebuffer tests. VirtualBox host fullscreen is separate (Host+F); guest resolution is selected at boot, not dynamically resized.
-The existing release attachments are not automatically replaced by source updates.
+Previous releases remain available and are not overwritten.
 
 ### Persistent documents and spreadsheets
 
-TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. The custom store is limited to 12 files of up to 4060 bytes each; Notes remains temporary. This is not a hard-disk installer or general filesystem.
+TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. New v2 disks hold 64 files of up to 4060 bytes each; use Ctrl+S in Notes or Settings (or `settings save` in Terminal) to save notes, theme, wallpaper and clock format. Old v1 disks retain their original 12-file format. Use `disks` and `fatmount N` to browse supported FAT volumes. TajOS never installs or formats arbitrary drives. The boot image remains 1,474,560 bytes; the separate writable data disk is 1 MiB.
 
 ## Build and test
 
-On Debian-like hosts, install GCC/build-essential, binutils and Python 3. Run `make -j2 all iso` and `make test`. QEMU is needed for guest smoke tests. The source tree includes the C SDK, tests and GitHub Actions workflow. See [BUILD-TESTS.txt](BUILD-TESTS.txt) and [CHANGELOG.md](CHANGELOG.md).
+On Debian-like hosts, install GCC/build-essential, binutils and Python 3. Run `make -j2 all iso` and `make test`. Run `python3 tests/storage_qemu.py TajOS.img --bus ide` and `--bus ahci` for real cold-reboot storage checks. QEMU is needed for guest smoke tests. The source tree includes the C SDK, tests and GitHub Actions workflow. See [BUILD-TESTS.txt](BUILD-TESTS.txt) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Status and limitations
 
@@ -74,3 +74,4 @@ User-reported VM tests on the preceding Web Update passed boot, basic apps, low-
 See [LICENSE](LICENSE), [FONT-LICENSE](FONT-LICENSE) and bundled upstream license notices.
 
 The 1.0 release remains available; older development notes and archived screenshots may retain previous numbering.
+

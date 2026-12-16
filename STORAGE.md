@@ -1,21 +1,30 @@
-# TajOS 1.0 persistent storage
+# TajOS 1.2 persistent storage
 
-TajWrite and TajSheets save to the custom TajFS file store. A supported physical ATA drive is accessed directly by the guest kernel, not through a host helper. The boot ISO remains read-only and does not install the OS. Without prepared storage, the editors save in RAM only and files are lost on reboot.
+TajOS boots independently from the 1.44 MB image or ISO. A separate 1 MiB prepared TajData disk provides real persistence; without it, saves are RAM-only. The OS does not install itself to or format arbitrary drives.
 
-## Safe VirtualBox test
+## Safe VM setup
 
-1. Shut down the VM and back up its disks. Do not attach host physical drives.
-2. Extract the release ZIP. The included `TajPartition.img` is an empty synthetic 4 MiB MBR disk image with one type-DA partition (1 MiB starting at LBA 2048). Convert it to a disposable VDI on Debian using `VBoxManage convertfromraw TajPartition.img TajPartition-test.vdi --format VDI` in the extracted folder. The destination must not exist.
-3. In VirtualBox Storage, detach (do not delete) the current hard disk and attach the new VDI as IDE primary master. Keep the boot ISO on a separate IDE slot. Do not attach valuable drives.
-4. Boot, open Terminal (F1), type `storage`. It should report RAM only. Type `storage init` to see the requirements. Then type `storage init CONFIRM` to mark the empty data partition. Type `storage` again: it should report a persistent ATA partition at LBA 2048.
-5. Open TajWrite, type a test sentence, press Ctrl+S, shut down, restart the VM and open the saved document in TajFiles. Test a spreadsheet as well. Report the results. Keep the test VDI for repeat tests.
+1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.2-Data.img` separately).
+2. For QEMU run `sh run.sh` from the extracted directory. For VirtualBox, shut down the VM, detach valuable disks without deleting them, and convert the raw disk: `VBoxManage convertfromraw TajData.img TajData-test.vdi --format VDI`. Attach the VDI to a disposable VM as an IDE or SATA/AHCI hard disk. Use legacy BIOS and PS/2 input; boot the TajOS ISO or floppy separately.
+3. Open Terminal (F1); enter `disks` and `storage`. A prepared disk should report format v2 and 64 slots.
+4. In TajWrite or TajSheets, press Ctrl+S. In TajFiles use the arrows or Up/Down buttons to scroll and open, rename or delete files. Delete requires a second click. The maximum is 4060 bytes per file; TajWrite's editing limit is 4000 characters.
+5. In Notes, Settings or Clock use Ctrl+S (or the Notes/Settings Save button) to save notes, theme, wallpaper and clock format together. Terminal's `settings save` does the same.
+6. Shut down and restart with the same persistent disk attached. Reopen your files and check your settings.
 
-An existing dedicated TajData.img with a TJSD marker also remains supported. The raw image can be converted to a VDI as above; no `storage init` is needed. QEMU run.sh uses TajData.img as primary IDE master by default.
+Never select a valuable physical drive when testing. Do not enable QEMU snapshot mode for TajData if you want changes to persist. Back up the image while the VM is off.
 
-## Physical PCs (not yet verified)
+## Format, recovery and old data
 
-A compatible legacy ATA/IDE primary-master drive with 512-byte logical sectors can use an existing dedicated TajFS disk or one explicitly reserved primary MBR partition of type 0xDA (non-filesystem data), at least 1 MiB, with its first 1 MiB all zero. Preparing such a partition on an actual disk requires external partition management and is not performed by TajOS. Do not repartition a valuable drive for this experimental feature. First test on the disposable VM image. Use a spare drive, verify backups, and seek help identifying the correct drive and partition before provisioning real hardware.
+TajFS v2 uses a 1 MiB marked disk or dedicated type-DA MBR partition. Each of 64 office records and one settings record has two independent copies. The unused copy is written first and a checksummed generation/commit sector is written last. On restart the newest valid copy is selected, including committed deletions. An interrupted write can leave the prior version available. On I/O failure further writes are refused until reboot. This does not guarantee recovery from simultaneous damage to both copies, hardware failure, or storage hardware that ignores flushes.
 
-The initialization command refuses an unmarked whole disk, GPT/protective MBR, overlapping or ambiguous MBR partitions, nonzero sectors in the reserved region, and saved RAM files. It writes the marker only after explicit confirmation. It does not alter the MBR, resize partitions, format Windows/Linux partitions or enable writing to arbitrary FAT32 volumes. Each TajFS commit checks the marker and selected partition again. Access uses LBA28 (at most the first 128 GiB), legacy ATA PIO; AHCI, NVMe and USB mass storage are unsupported. No guarantee against power loss or filesystem corruption: the small checksummed store is not crash-atomic. Keep backups.
+Legacy TajFS v1 disks retain 12 slots and their original non-atomic save format. They are not silently converted or overwritten. Use `python3 export_files.py TajData.img TajExport` to export documents from either dedicated disk format to your host; the output directory must be new. Create a fresh v2 image with `python3 make_data_disk.py NewData.img` and preserve the old disk separately.
 
-Capacity: 12 office files, 4060 bytes per file maximum. Notes, paint and theme settings are not persisted by this feature. Existing marked FAT32 demo disk operations are separate from TajFS office saves.
+## Optional MBR partition test
+
+The release ZIP includes `TajPartition.img`, a synthetic 4 MiB disk with a blank 1 MiB type-DA partition at LBA 2048. You can create another using `python3 make_data_disk.py --partition NewPartition.img`. Attach it instead of the marked TajData image. Enter `storage init CONFIRM` to initialize the blank partition. It refuses marked/ambiguous drives, overlapping/protective GPT MBRs, nonzero reserved regions, unmarked whole disks and saved RAM office files. The partition table and neighboring sectors are not modified.
+
+## Driver scope and FAT volumes
+
+- All four legacy IDE positions and the first compatible BIOS-configured AHCI SATA controller, ports 0–7, with 512-byte logical sectors, up to the first 128 GiB. Multiple marked TajData disks cause RAM-only mode rather than silently choosing one for writing. Hotplug is not supported.
+- `disks` shows recognized devices. `fatmount` detects a FAT volume; `fatmount N` selects a specific disk number. `fatls`, `fatcat` and `fatimport` work on supported FAT12/16/32 volumes using short filenames; root and subdirectory reads are bounded. Writes via `fatexport`, `fatcopy`, `fatrename` are only allowed on the exact marked FAT32 demo volume made by `python3 make_fat_disk.py TajImport.img`; never on arbitrary FAT drives.
+- USB mass storage, NVMe, 4Kn, GPT data partitions, modern USB HID, I2C touchpads, UEFI and Secure Boot are not supported. BIOS USB boot is not a USB storage driver. No physical-PC certification; use disposable drives and VMs.

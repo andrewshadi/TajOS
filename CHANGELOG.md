@@ -1,3 +1,14 @@
+# TajOS 1.2 — Persistent storage and hardware compatibility
+
+- 64-file TajFS v2 on a dedicated 1 MiB disk; checksummed dual-copy commits and deletion records recover from interrupted sector writes. Legacy 12-file volumes remain readable and writable without migration.
+- Save Notes, theme, wallpaper and clock format from Ctrl+S, toolbar Save or `settings save`.
+- Scrollable TajFiles list with keyboard and buttons.
+- All four legacy IDE drive positions and a limited native PCI AHCI SATA DMA driver (first BIOS-configured controller, ports 0–7).
+- FAT12, FAT16 and FAT32 read support, including packed FAT12 entries crossing sector boundaries and nested directories; FAT writes remain restricted to the marked FAT32 demo disk.
+- Disk enumeration and explicit FAT mount selection. No automatic formatting and no writes to unmarked system drives.
+- Cold reboot guest tests for secondary IDE and SATA/AHCI; simulated power-interruption regression at each sector of a v2 save.
+- Boot image remains 1,474,560 bytes. Native UEFI, NVMe, USB mass storage/HID and broad physical PC validation remain future work.
+
 # TajOS 1.1.1 — Input compatibility hotfix
 
 - Bounded PS/2 initialization, ACK retry, bad controller/input status handling.
@@ -130,3 +141,4 @@
 ## Native TLS lab
 - Experimental native BearSSL TLS 1.2 with limited public CA roots, UTC RTC and RDRAND requirements.
 - Retains Hubbub and limited native graphics. No full NetSurf port.
+

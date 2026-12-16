@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: 'Publish TajOS 1.1.1 after all checks pass'
+        description: 'Publish TajOS 1.2 after all checks pass'
         type: boolean
         required: false
         default: false
@@ -22,7 +22,7 @@ jobs:
       - name: Build image
         run: make -j2 && make iso usb legacy
       - name: Host regression tests
-        run: make test && python3 tests/test_iso.py && python3 tests/test_bridge.py && python3 tests/test_storage_export.py
+        run: make test && python3 tests/test_boot_layout.py && python3 tests/test_iso.py && python3 tests/test_bridge.py && python3 tests/test_storage_export.py
       - name: Real QEMU boot and hardware smoke test
         run: |
           make smoke
@@ -33,13 +33,24 @@ jobs:
       - name: Upload bootable image
         uses: actions/upload-artifact@v4
         with:
-          name: TajOS-1.1.1
+          name: TajOS-1.2
           path: |
             TajOS.img
             TajOS.iso
             TajOS-USB.img
             TajOS-640.img
             TajOS-800.img
+  storage-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        bus: [ide, ahci]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential binutils python3 qemu-system-x86
+      - run: make -j2 all
+      - run: python3 tests/storage_qemu.py TajOS.img --bus ${{ matrix.bus }}
   http-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -51,32 +62,36 @@ jobs:
           make smoke-http
           python3 tests/smoke_qemu.py TajOS.img --http --nic e1000
   package-release:
-    needs: [build-and-smoke, http-integration]
+    needs: [build-and-smoke, http-integration, storage-integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: TajOS-1.1.1
+          name: TajOS-1.2
           path: images
       - name: Package verified binaries and source
         run: |
           set -eu
           mkdir -p release bundle
-          cp images/TajOS.img release/TajOS-1.1.1.img
-          cp images/TajOS.iso release/TajOS-1.1.1.iso
-          cp images/TajOS-USB.img release/TajOS-1.1.1-USB.img
-          git archive --format=zip --prefix=TajOS-1.1.1/ HEAD > release/TajOS-1.1.1-Source.zip
+          cp images/TajOS.img release/TajOS-1.2.img
+          cp images/TajOS.iso release/TajOS-1.2.iso
+          cp images/TajOS-USB.img release/TajOS-1.2-USB.img
+          git archive --format=zip --prefix=TajOS-1.2/ HEAD > release/TajOS-1.2-Source.zip
           git archive HEAD | tar -x -C bundle
           cp images/*.img images/*.iso bundle/
-          (cd bundle && zip -qr ../release/TajOS-1.1.1.zip .)
-          (cd release && sha256sum *.img *.iso *.zip > TajOS-1.1.1-Checksums.txt)
+          python3 make_data_disk.py bundle/TajData.img
+          python3 make_data_disk.py --partition bundle/TajPartition.img
+          python3 make_fat_disk.py bundle/TajImport.img
+          cp bundle/TajData.img release/TajOS-1.2-Data.img
+          (cd bundle && zip -qr ../release/TajOS-1.2.zip .)
+          (cd release && sha256sum *.img *.iso *.zip > TajOS-1.2-Checksums.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: TajOS-1.1.1-release
+          name: TajOS-1.2-release
           path: release/
   publish-release:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && github.event.head_commit.message == 'Release TajOS 1.1.1 input compatibility hotfix'))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && github.event.head_commit.message == 'Release TajOS 1.2 storage and compatibility'))
     needs: package-release
     runs-on: ubuntu-latest
     permissions:
@@ -85,16 +100,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: TajOS-1.1.1-release
+          name: TajOS-1.2-release
           path: release
       - name: Publish new release without overwriting existing releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          (cd release && sha256sum -c TajOS-1.1.1-Checksums.txt)
-          if gh release view v1.1.1 >/dev/null 2>&1; then
-            echo 'TajOS 1.1.1 already exists; refusing to overwrite'
+          (cd release && sha256sum -c TajOS-1.2-Checksums.txt)
+          if gh release view v1.2.0 >/dev/null 2>&1; then
+            echo 'TajOS 1.2 already exists; refusing to overwrite'
             exit 1
           fi
-          gh release create v1.1.1 release/* --target "$GITHUB_SHA" --title "TajOS 1.1.1" --notes-file RELEASE-1.1.1.md --latest
+          gh release create v1.2.0 release/* --target "$GITHUB_SHA" --title "TajOS 1.2" --notes-file RELEASE-1.2.md --latest
+

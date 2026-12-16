@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Cold-boot storage regression on secondary IDE and native AHCI in QEMU."""
+import argparse, json, os, re, select, shutil, socket, subprocess, tempfile, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def boot(image, disk, import_disk, bus, second, folder):
+    qmp = str(folder/'storage.sock')
+    if os.path.exists(qmp):
+        os.unlink(qmp)
+    if bus == 'ahci':
+        drives = ['-device', 'ich9-ahci,id=sata',
+                  '-drive', f'file={disk},format=raw,if=none,id=store',
+                  '-device', 'ide-hd,bus=sata.0,drive=store',
+                  '-drive', f'file={import_disk},format=raw,if=none,id=import,snapshot=on',
+                  '-device', 'ide-hd,bus=sata.1,drive=import']
+        expected = b'dedicated persistent AHCI disk'
+        drive_id = 5
+    else:
+        drives = ['-drive', f'file={disk},format=raw,if=ide,index=2',
+                  '-drive', f'file={import_disk},format=raw,if=ide,index=3,snapshot=on']
+        expected = b'IDE secondary master'
+        drive_id = 3
+    proc = subprocess.Popen([shutil.which('qemu-system-i386'), '-m','32M','-vga','std','-display','none',
+        '-drive',f'file={image},format=raw,if=floppy,snapshot=on','-boot','a',*drives,'-nic','none',
+        '-serial','stdio','-monitor','none','-qmp',f'unix:{qmp},server=on,wait=off','-no-reboot'],
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    transcript=bytearray()
+    sock=None
+    def wait(pattern,start=0,timeout=25):
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            if re.search(pattern,transcript[start:]):
+                return
+            if proc.poll() is not None:
+                raise RuntimeError(f'QEMU exited: {proc.returncode}')
+            if select.select([proc.stdout],[],[],0.1)[0]:
+                data=os.read(proc.stdout.fileno(),8192)
+                if not data:
+                    raise RuntimeError('Serial output closed')
+                transcript.extend(data)
+        raise AssertionError(f'Timed out waiting for {pattern!r}')
+    def command(cmd,expected):
+        start=len(transcript)
+        for b in (cmd+'\n').encode():
+            proc.stdin.write(bytes([b]));proc.stdin.flush();time.sleep(.04)
+        wait(expected,start);wait(rb'taj> ',start)
+    try:
+        wait(rb'TAJ_READY\r\n',timeout=60)
+        sock=socket.socket(socket.AF_UNIX);sock.settimeout(5);sock.connect(qmp)
+        stream=sock.makefile('rwb');json.loads(stream.readline())
+        def qmp_call(name,args=None):
+            msg={'execute':name}
+            if args is not None:msg['arguments']=args
+            stream.write(json.dumps(msg).encode()+b'\n');stream.flush()
+            while True:
+                reply=json.loads(stream.readline())
+                if 'error' in reply:raise RuntimeError(reply['error'])
+                if 'return' in reply:return reply['return']
+        qmp_call('qmp_capabilities')
+        def key(name):
+            qmp_call('human-monitor-command',{'command-line':f'sendkey {name} 100'});time.sleep(.25)
+        key('f1')
+        command('storage',expected)
+        command('disks',b'TajData')
+        command(f'fatmount {drive_id}',b'FAT32 mounted')
+        command('fatcat WELCOME.TXT',b'This text was read from a real FAT32 volume')
+        if second:
+            command('files',rb'Document1\.txt  11 bytes')
+            command('read',b'Cold reboot note')
+            command('wallpaper',rb'\* Stars')
+            command('theme',rb'\* Ocean')
+        else:
+            command('write Cold reboot note',b'Note edited')
+            command('wallpaper Stars',b'Wallpaper changed')
+            command('theme Ocean',b'Theme changed')
+            command('settings save',b'Notes and settings saved to disk')
+            command('open TajWrite',b'Opening TajWrite')
+            for ch in 'hello world':key('spc' if ch==' ' else ch)
+            key('ctrl-s');time.sleep(.7);key('f1')
+            command('files',rb'Document1\.txt  11 bytes')
+            # Require a successful marked demo disk write through this controller.
+            command('fatexport SATAFILE.TXT',b'New FAT32 text file exported')
+            command('fatcat SATAFILE.TXT',b'hello world')
+        assert b'TAJ_KERNEL_FAULT' not in transcript
+    except Exception:
+        print(transcript.decode('ascii','replace'))
+        raise
+    finally:
+        if sock:sock.close()
+        proc.terminate()
+        try:proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:proc.kill();proc.communicate()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('--bus',choices=['ide','ahci'],required=True);a=p.parse_args()
+    with tempfile.TemporaryDirectory(prefix='taj-storage-') as temp:
+        folder=Path(temp);disk=folder/'TajData.img';import_disk=folder/'TajImport.img'
+        subprocess.check_call(['python3',str(ROOT/'make_data_disk.py'),str(disk)])
+        subprocess.check_call(['python3',str(ROOT/'make_fat_disk.py'),str(import_disk)])
+        for second in (False,True):boot(a.image.resolve(),disk,import_disk,a.bus,second,folder)
+        import sys
+        sys.path.insert(0,str(ROOT));from export_files import records
+        assert ('Document1.txt',b'hello world') in list(records(disk.read_bytes()))
+        print(f'PASS: {a.bus} real guest save, export and cold reboot restore')
+
+if __name__=='__main__':main()
