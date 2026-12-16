@@ -13,6 +13,19 @@ static struct video_format video;
 static int video_ready;
 static int video_config(void){const volatile u8*i=(const volatile u8*)0x5000,*c=(const volatile u8*)0x5400;int lin=video_u32(c)==0x41534556u&&video_u16(c+4)>=0x300;if((!lin||!video_format_read(&video,i,1))&&!video_format_read(&video,i,0))return 0;video_scale=video.width<=800?1:2;W=video.width/video_scale;H=video.height/video_scale;if(video.width%(16*video_scale)||video.height%video_scale||W>FRAME_W||H>FRAME_H||W<512||H<360)return 0;video_ready=1;return 1;}
 #endif
+/* Only soften a corner if the two adjacent pixels agree and the
+ * opposite edges disagree. Preserve flat fills and horizontal rules. */
+static int smooth_edges=1;
+static u8 dirty_span[FRAME_H][FRAME_W/TILE];
+static u8 edge_sample(int x,int y,int dx,int dy){
+ int off=y*W+x;u8 e=frame[off];
+ if(!smooth_edges||x<=0||x>=W-1||y<=0||y>=H-1)return e;
+ u8 a=frame[off+dx],b=frame[off+dy*W];
+ return a==b&&a!=frame[off-dx]&&b!=frame[off-dy*W]?a:e;
+}
+static u32 mix_rgb(u32 a,u32 b){
+ return (a&b)+(((a^b)&0xfefefefeu)>>1);
+}
 static void flush_frame(void){
  int full=last_theme!=theme;last_theme=theme;last_pixels=0;frame_count++;if(full)full_frames++;
 #ifndef TAJ_HOST_TEST
@@ -20,19 +33,46 @@ static void flush_frame(void){
  unsigned pitch=video.pitch,bytes=video.bytes;
  volatile u8 *v=(volatile u8*)video.base;
  u32 colors[256];for(unsigned i=0;i<256;i++){colors[i]=0;for(int k=0;k<3;k++)colors[i]|=((u32)palette[i][k]>>(8-video.size[k]))<<video.pos[k];}
+ int blend=video.size[0]==8&&video.size[1]==8&&video.size[2]==8&&
+           !((video.pos[0]|video.pos[1]|video.pos[2])&7);
 #else
  unsigned bytes=4;
 #endif
- for(unsigned y=0;y<(unsigned)H;y++)for(unsigned x=0;x<(unsigned)W;x+=TILE){unsigned off=y*W+x;int changed=full;
- if(!changed)for(unsigned i=0;i<TILE;i++)if(frame[off+i]!=shadow[off+i]){changed=1;break;}
- if(!changed)continue;
- last_pixels+=TILE*video_scale*video_scale;
- for(unsigned i=0;i<TILE;i++)shadow[off+i]=frame[off+i];
+ /* A changed boundary can affect its neighbor even when that span was
+  * already scanned. Collect damage before updating the previous frame. */
+ for(int y=0;y<H;y++)for(int x=0;x<W;x+=TILE){
+  int off=y*W+x,t=x/TILE;
+  if(full){dirty_span[y][t]=1;continue;}
+  for(int i=0;i<TILE;i++)if(frame[off+i]!=shadow[off+i]){
+   dirty_span[y][t]=1;
+   if(video_scale==2&&smooth_edges){
+    if(y)dirty_span[y-1][t]=1;
+    if(y+1<H)dirty_span[y+1][t]=1;
+    if(!i&&t)dirty_span[y][t-1]=1;
+    if(i==TILE-1&&x+TILE<W)dirty_span[y][t+1]=1;
+   }
+  }
+ }
+ for(int y=0;y<H;y++)for(int x=0;x<W;x+=TILE){
+  if(!dirty_span[y][x/TILE])continue;
+  dirty_span[y][x/TILE]=0;int off=y*W+x;
+  last_pixels+=TILE*video_scale*video_scale;
+  for(int i=0;i<TILE;i++)shadow[off+i]=frame[off+i];
 #ifndef TAJ_HOST_TEST
- volatile u8 *p=v+y*video_scale*pitch+x*video_scale*bytes;
- if(video_scale==1){for(unsigned i=0;i<TILE;i++){u32 c=colors[frame[off+i]];if(bytes==4)((volatile u32*)p)[i]=c;else for(unsigned k=0;k<3;k++)p[i*3+k]=(u8)(c>>(k*8));}continue;}
- if(bytes==4){volatile u32 *a=(volatile u32*)p,*b=(volatile u32*)(p+pitch);for(unsigned i=0;i<TILE;i++){u32 c=colors[frame[off+i]];a[2*i]=a[2*i+1]=b[2*i]=b[2*i+1]=c;}}
- else {for(unsigned i=0;i<TILE;i++){u32 c=colors[frame[off+i]];for(unsigned k=0;k<3;k++){u8 b=(u8)(c>>(k*8));p[k]=p[k+3]=p[k+pitch]=p[k+pitch+3]=b;}p+=6;}}
+  volatile u8 *p=v+y*video_scale*pitch+x*video_scale*bytes;
+  for(int i=0;i<TILE;i++){
+   u32 base=colors[frame[off+i]];
+   for(int j=0;j<video_scale;j++)for(int k=0;k<video_scale;k++){
+    u32 c=base;
+    if(video_scale==2&&smooth_edges&&blend){
+     u8 sample=edge_sample(x+i,y,k?1:-1,j?1:-1);
+     if(sample!=frame[off+i])c=mix_rgb(base,colors[sample]);
+    }
+    volatile u8 *dst=p+j*pitch+(i*video_scale+k)*bytes;
+    if(bytes==4)*(volatile u32*)dst=c;
+    else {dst[0]=c;dst[1]=c>>8;dst[2]=c>>16;}
+   }
+  }
 #endif
  }
  last_video_bytes=last_pixels*bytes;

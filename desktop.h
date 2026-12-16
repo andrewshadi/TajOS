@@ -14,7 +14,7 @@ static const u8 themes[THEMES][11][3]={
 };
 static void apply_theme(void){for(int i=0;i<11;i++)for(int j=0;j<3;j++)palette[i][j]=themes[theme][i][j];for(int j=0;j<3;j++){palette[15][j]=palette[10][j];palette[16][j]=palette[1][j];palette[17][j]=palette[2][j];}}
 struct window {int x,y,visible,open,maximized,rx,ry,width,height;};static struct window windows[APPS+1];static int zorder[APPS],nz;
-static int base_ww(int a){return a==5?424:a==1?324:a==9?286:a==10?246:a>=11?360:246;}
+static int base_ww(int a){return a==5?424:a==1?324:a==9?286:a==10?246:(a==4||a>=11)?360:246;}
 static int base_wh(int a){int h=a==5?286:a==4?240:a==1?209:a==9?238:a==10?198:a==11?300:a==12?330:a==13?280:143;return h>H-39?H-39:h;}
 static int ww(int a){return windows[a].maximized?W:windows[a].width?windows[a].width:base_ww(a);}
 static int wh(int a){return windows[a].maximized==2?H:windows[a].maximized?H-39:windows[a].height?windows[a].height:base_wh(a);}
@@ -63,3 +63,4 @@ static void extra_click(int a,int x,int y,int w,int h){if(a==7&&hit(x+((w>300&&h
 #ifndef TAJ_HOST_TEST
 static void background_thread(void){for(;;){/* CPU-bound when enabled: only the timer IRQ can preempt it. */if(prime_running)prime_step();else thread_wait();}}
 #endif
+

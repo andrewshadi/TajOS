@@ -1,3 +1,12 @@
+# TajOS 1.3 — Harbor desktop
+
+Harbor brings a classic silver taskbar, navy title bars and a hand-drawn set of 13 app icons to the 1.44 MB boot floppy.
+
+- Open **Menu** and type to find an app. Click a running task to minimize or restore it.
+- Click the monitor beside the clock to show the desktop. Click the time to open Clock.
+- Higher resolutions smooth diagonal edges by default. Press **S** in Settings to switch between smooth and sharp 2× rendering for this session. The 640×480 and 800×600 modes stay at native 1×.
+- Check the top bar for **TajData**, **RAM only** or **Disk error** before saving.
+
 # TajOS 1.2 — Persistent storage and hardware compatibility
 
 - 64-file TajFS v2 on a dedicated 1 MiB disk; checksummed dual-copy commits and deletion records recover from interrupted sector writes. Legacy 12-file volumes remain readable and writable without migration.

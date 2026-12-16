@@ -1,10 +1,10 @@
-# TajOS 1.2 persistent storage
+# TajOS 1.3 persistent storage
 
 TajOS boots independently from the 1.44 MB image or ISO. A separate 1 MiB prepared TajData disk provides real persistence; without it, saves are RAM-only. The OS does not install itself to or format arbitrary drives.
 
 ## Safe VM setup
 
-1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.2-Data.img` separately).
+1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.3-Data.img` separately).
 2. For QEMU run `sh run.sh` from the extracted directory. For VirtualBox, shut down the VM, detach valuable disks without deleting them, and convert the raw disk: `VBoxManage convertfromraw TajData.img TajData-test.vdi --format VDI`. Attach the VDI to a disposable VM as an IDE or SATA/AHCI hard disk. Use legacy BIOS and PS/2 input; boot the TajOS ISO or floppy separately.
 3. Open Terminal (F1); enter `disks` and `storage`. A prepared disk should report format v2 and 64 slots.
 4. In TajWrite or TajSheets, press Ctrl+S. In TajFiles use the arrows or Up/Down buttons to scroll and open, rename or delete files. Delete requires a second click. The maximum is 4060 bytes per file; TajWrite's editing limit is 4000 characters.

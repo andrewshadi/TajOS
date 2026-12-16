@@ -126,14 +126,14 @@ def main():
                         return size
                     time.sleep(0.1)
                 raise AssertionError(f'Guest fullscreen corner did not become {color!r}')
-            normal = wait_corner(bytes((5, 11, 20)))
+            normal = wait_corner(bytes((24, 49, 111)))
             assert normal in ((1920,1080),(1600,900),(1280,720),(1280,1024),(1024,768),(800,600),(640,480))
             if args.expect_display:
                 assert normal == tuple(map(int, args.expect_display.split('x')))
             qmp_call('human-monitor-command', {'command-line': 'sendkey f11'})
             assert wait_corner(bytes((15, 26, 44))) == normal
             qmp_call('human-monitor-command', {'command-line': 'sendkey esc'})
-            assert wait_corner(bytes((5, 11, 20))) == normal
+            assert wait_corner(bytes((24, 49, 111))) == normal
             print(f'PASS: actual guest F11 fullscreen and Escape restore at {normal[0]}x{normal[1]}', flush=True)
             # Actual PS/2 relative motion on floppy, ISO and USB-HDD boots.
             def pointer():
@@ -267,3 +267,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

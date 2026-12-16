@@ -1,13 +1,23 @@
-# TajOS 1.2
+# TajOS 1.3
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
 TajOS is written in freestanding C and GNU assembly, with human-directed AI-assisted development. It is intended for retro computing, operating-system education and resource-constrained machines. Its native networking needs no host browser, Linux kernel, Python helper or AI service at runtime.
 
-![Desktop](screenshots/1.0-desktop.png)
-![TajWeb fullscreen](screenshots/1.0-fullscreen.png)
+![Desktop](screenshots/1.3-desktop.png)
+![Application menu](screenshots/1.3-menu.png)
+![Terminal and Clock](screenshots/1.3-windows.png)
 
 *Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
+
+## Harbor desktop
+
+Harbor brings a classic silver taskbar, navy title bars and a hand-drawn set of 13 app icons to the 1.44 MB boot floppy.
+
+- Open **Menu** and type to find an app. Click a running task to minimize or restore it.
+- Click the monitor beside the clock to show the desktop. Click the time to open Clock.
+- Higher resolutions smooth diagonal edges by default. Press **S** in Settings to switch between smooth and sharp 2× rendering for this session. The 640×480 and 800×600 modes stay at native 1×.
+- Check the top bar for **TajData**, **RAM only** or **Disk error** before saving.
 
 ## Features
 
@@ -40,7 +50,9 @@ No native UEFI, NVMe, Wi-Fi, USB mass storage or full USB device stack. AHCI sup
 
 ## Try it
 
-Download **TajOS-1.2.zip** or **TajOS-1.2.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+For upgrades, extract into a new folder and keep a backup of your existing `TajData.img`.
+
+Download **TajOS-1.3.zip** or **TajOS-1.3.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
 
 ### Input compatibility and crash reporting
 

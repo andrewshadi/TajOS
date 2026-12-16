@@ -10,7 +10,13 @@
 #undef puts
 #undef clear
 static void type(const char*s){while(*s)key(*s++);}
-static void snap(const char*name){draw();FILE*f=fopen(name,"wb");assert(f);fprintf(f,"P6\n%d %d\n255\n",W*2,H*2);for(int y=0;y<H*2;y++)for(int x=0;x<W*2;x++)fwrite(palette[frame[(y/2)*W+x/2]],1,3,f);fclose(f);}
+static void snap(const char*name){draw();FILE*f=fopen(name,"wb");assert(f);fprintf(f,"P6\n%d %d\n255\n",W*video_scale,H*video_scale);
+ for(int y=0;y<H*video_scale;y++)for(int x=0;x<W*video_scale;x++){
+  int u=x/video_scale,v=y/video_scale;
+  u8 c=frame[v*W+u],d=video_scale==2?edge_sample(u,v,x%2?1:-1,y%2?1:-1):c;
+  for(int k=0;k<3;k++)fputc(mix_rgb(palette[c][k],palette[d][k]),f);
+ }
+ fclose(f);}
 static void point(int x,int y){mx=x;my=y;click();}
 static void place(int a,int x,int y){launch(a);windows[a].x=wx=x;windows[a].y=wy=y;}
 #include "tests/fat_host.h"
@@ -25,11 +31,11 @@ int main(void){
  {u8 out[TCP_RX_CAP],data[TCP_RX_CAP];memset(data,42,sizeof data);stream_reset(100);stream_ingest(102,(const u8*)"cd",2,0);assert(!stream_rx.count&&stream_rx.next==100);stream_ingest(100,(const u8*)"abc",3,0);stream_ingest(101,(const u8*)"bcde",4,0);assert(stream_rx.count==5&&stream_rx.next==105);assert(stream_take(out,5)==5&&!memcmp(out,"abcde",5));stream_ingest(105,data,sizeof data,0);assert(!stream_space());stream_ingest(105+sizeof data,(const u8*)"Z",1,1);assert(!stream_rx.eof);assert(stream_take(out,1)==1&&out[0]==42);stream_ingest(105+sizeof data,(const u8*)"Z",1,1);assert(stream_rx.eof&&stream_rx.next==105+sizeof data+2);assert(stream_take(out,sizeof out)==sizeof out&&out[sizeof out-1]=='Z');stream_reset(0xfffffffeu);stream_ingest(0xfffffffeu,(const u8*)"ab",2,0);stream_ingest(0,(const u8*)"c",1,1);assert(stream_rx.next==2&&stream_rx.eof&&stream_take(out,3)==3&&!memcmp(out,"abc",3));puts("PASS: bounded TCP receive stream, duplicate overlap, gaps, window, FIN, sequence wrap");}
 
  {u8 p[300]={0},m[6]={1,2,3,4,5,6};struct lease l;p[0]=2;p[1]=1;p[2]=6;wr32(p+4,1234);wr32(p+16,0xc0a80164);ncopy(p+28,m,6);wr32(p+236,0x63825363u);u8 opts[]={53,1,5,1,4,255,255,255,0,3,4,192,168,1,1,6,4,8,8,8,8,54,4,192,168,1,1,51,4,0,0,14,16,255};ncopy(p+240,opts,sizeof opts);assert(dhcp_parse(p,240+sizeof opts,1234,m,&l));assert(l.ip==0xc0a80164&&l.mask==0xffffff00&&l.router==0xc0a80101&&l.dns==0x08080808&&l.seconds==3600&&l.type==5);assert(!dhcp_parse(p,240+sizeof opts,5678,m,&l));assert(!dhcp_parse(p,240+sizeof opts-1,1234,m,&l));assert(!dhcp_parse(p,245,1234,m,&l));my_ip=0xc0a80164;net_mask=0xffffff00;gw_ip=0xc0a80101;assert(route_hop(0xc0a801ab)==0xc0a801ab&&route_hop(0x08080808)==gw_ip);my_ip=gw_ip=net_mask=0;puts("PASS: DHCP ACK parsing, malformed packet rejection, subnet routing");}
- init();snap("desktop.ppm");runnable_mask=7;for(int i=0;i<300;i++)assert(schedule_next()==(unsigned)(i+1)%3);assert(ticks==300&&slices[0]==100&&slices[1]==100&&slices[2]==100);runnable_mask=1;for(int i=0;i<10;i++)prime_step();assert(work_units==5);
+ init();snap("desktop.ppm");key(25);snap("harbor-menu.ppm");key(27);runnable_mask=7;for(int i=0;i<300;i++)assert(schedule_next()==(unsigned)(i+1)%3);assert(ticks==300&&slices[0]==100&&slices[1]==100&&slices[2]==100);runnable_mask=1;for(int i=0;i<10;i++)prime_step();assert(work_units==5);
  key(decode(59));assert(app==1);type("calc 12 * 5\n");int found=0;for(int y=0;y<TR;y++)for(int x=0;x<TC-1;x++)if(term[y][x]=='6'&&term[y][x+1]=='0')found=1;assert(found);
  key(decode(60));type("Hello TajOS!\b?");assert(eq(note,"Hello TajOS?"));assert(windows[1].visible&&windows[2].visible);key(decode(61));type("12*5=");assert(eq(result,"60"));type("c8/0=");assert(eq(result,"Division by zero"));type("c-8+2=");assert(eq(result,"-6"));
  key(decode(62));for(int i=0;i<THEMES;i++){theme=i;draw();assert(!memcmp(palette[0],themes[i][0],3));char name[40];snprintf(name,sizeof name,"theme-%d.ppm",i);snap(name);}key('t');assert(theme==0);
- {for(int i=0;i<WALLPAPERS;i++){point(wx+12+(i%2)*118,wy+132+(i/2)*20);assert(wallpaper==i);}key('w');assert(wallpaper==0);launch(0);unsigned hashes[WALLPAPERS];for(int i=0;i<WALLPAPERS;i++){wallpaper=i;draw();unsigned h=2166136261u;for(int j=0;j<W*H;j++)h=(h^frame[j])*16777619u;hashes[i]=h;for(int j=0;j<i;j++)assert(hashes[j]!=h);char name[40];snprintf(name,sizeof name,"wallpaper-%d.ppm",i);snap(name);}wallpaper=0;command("wallpaper Stars");assert(wallpaper==7);wallpaper=0;puts("PASS: eight wallpapers, mouse selection, keyboard cycle and shell selection");}
+ {for(int i=0;i<WALLPAPERS;i++){int bx,by,bw,bh;settings_geometry(wx,wy,ww(4),wh(4),1,i,&bx,&by,&bw,&bh);point(bx+bw/2,by+bh/2);assert(wallpaper==i);}key('w');assert(wallpaper==0);launch(0);unsigned hashes[WALLPAPERS];for(int i=0;i<WALLPAPERS;i++){wallpaper=i;draw();unsigned h=2166136261u;for(int j=0;j<W*H;j++)h=(h^frame[j])*16777619u;hashes[i]=h;for(int j=0;j<i;j++)assert(hashes[j]!=h);char name[40];snprintf(name,sizeof name,"wallpaper-%d.ppm",i);snap(name);}wallpaper=0;command("wallpaper Stars");assert(wallpaper==7);wallpaper=0;puts("PASS: eight wallpapers, mouse selection, keyboard cycle and shell selection");}
  launch(0);assert(app==0);assert(windows[1].open&&!windows[1].visible);launch(1);int old=wx;mx=wx+10;my=wy+5;mouse_byte(9);mouse_byte(0);mouse_byte(0);assert(drag);mouse_byte(9);mouse_byte(5);mouse_byte(0);assert(wx==old+5&&windows[1].x==wx);mouse_byte(8);mouse_byte(0);mouse_byte(0);assert(!drag);point(wx+ww(1)-51,wy+8);assert(app==0&&windows[1].open&&!windows[1].visible);launch(1);assert(wx==old+5);point(wx+ww(1)-15,wy+8);assert(!windows[1].open);
  launch(5);type("http://example.com/\n");assert(net_job==1&&eq(address,"http://example.com/"));launch(2);type(" Background editing");assert(eq(note,"Hello TajOS? Background editing"));assert(net_job==1);network_step();assert(net_job==2);assert(browser_poll()&&net_job==0);found=0;for(int i=0;i<BL;i++){if(strstr(page[i],"TajOS test page"))found=1;assert(!strstr(page[i],"hidden()"));}assert(found);assert(rowstyle[1]==1||rowstyle[2]==1);launch(5);snap("browser.ppm");type("https://example.com/\n");assert(!bridged&&net_job==1&&job_tls&&job_port==443);network_step();assert(net_job==3);assert(browser_poll());type("taj://host\n");assert(host_mode);type("https://example.com/\n");assert(bridged&&net_job==1&&eq(job_host,"10.0.2.2")&&job_port==8765&&eq(job_path,"/view/open/https://example.com/"));network_step();assert(browser_poll());
  assert(ns_used);set_address("http://example.com/");browser_response("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Upstream Hubbub</h1><p>A &#66; &amp; C</p><script>if (x < 2) { bad = '<a href=bad>'; }</script><a href='/path?a=1&amp;b=2'>Next</a>");assert(ns_used);assert(linkcount==1&&eq(links[0],"http://example.com/path?a=1&b=2"));found=0;for(int i=0;i<BL;i++){if(strstr(page[i],"A B & C"))found=1;assert(!strstr(page[i],"bad"));}assert(found);puts("PASS: actual NetSurf Hubbub tokenization, numeric and named HTML entities, decoded link attributes, script suppression");
@@ -90,5 +96,16 @@ int main(void){
  memset(mock_disk,0,sizeof mock_disk);mock_disk[510]=0x55;mock_disk[511]=0xaa;u8 *part=mock_disk+446;part[4]=0x83;part[8]=1;part[12]=100;part+=16;part[4]=0xda;part[9]=8;part[13]=8;memset(mock_disk+512,0x5a,100*512);fs_init();assert(!disk_ready);mock_disk[2049*512]=0x7f;assert(!fs_prepare());mock_disk[2049*512]=0;assert(fs_prepare()&&fs_base==2048&&disk_ready);assert(fs_save(0,1,"Physical disk","hello",5)==2);fs_init();assert(fs_base==2048&&fs_find("Physical disk",1)==0&&!memcmp(files[0].data,"hello",5));for(int i=512;i<101*512;i++)assert(mock_disk[i]==0x5a);assert(mock_disk[510]==0x55&&mock_disk[511]==0xaa);part[4]=0x83;assert(!fs_rename(0,"Blocked"));part[4]=0xda;part[9]=0;part[8]=50;fs_init();assert(!disk_ready&&!fs_prepare());part[9]=8;part[8]=0;mock_disk[446+4]=0xee;fs_init();assert(!disk_ready&&!fs_prepare());puts("PASS: MBR opt-in physical storage, nonzero data refusal, persistence on reload, other partition unchanged, changed marker/type, overlap and GPT refusal");
  test_storage_v2();test_small_fat();
  test_web_upgrade();
+ launch(0);launcher_open=power_open=0;
+ for(int i=1;i<=APPS;i++){launch(i);close_window();}
+ assert(task_count()==0);
+ launch(1);point(70,H-10);assert(!app);point(70,H-10);assert(app==1);
+ point(W-93,H-10);assert(!app);point(W-35,H-10);assert(app==6);
+ launch(4);int old_filter=smooth_edges;point(wx+ww(4)-45,wy+25);assert(smooth_edges!=old_filter);key('s');assert(smooth_edges==old_filter);
+ smooth_edges=1;rect(0,0,3,3,0);frame[1]=frame[W]=7;
+ assert(edge_sample(1,1,-1,-1)==7&&edge_sample(1,1,1,1)==0);
+ assert(edge_sample(0,0,-1,-1)==0&&mix_rgb(0xff00ff,0x00ff00)==0x7f7f7f);
+ smooth_edges=0;assert(edge_sample(1,1,-1,-1)==0);
+ puts("PASS: task buttons, show desktop, tray clock, Settings and 2x edge blending");
  puts("PASS: games, maximize/fullscreen/restore, fallback display, RTC BCD/binary, 12/24-hour, dirty spans, scheduler idle skipping, launcher, shell commands/history/scrollback, original GUI/browser/paint regression tests");return 0;}
 

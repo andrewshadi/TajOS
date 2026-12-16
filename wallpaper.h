@@ -6,9 +6,31 @@ static void wallpaper_draw(void){
  int cx=W/2,cy=H/2;
  rect(0,0,W,H,0);
  switch(wallpaper){
- case 0:
-  for(int y=0;y<H;y++)for(int x=0;x<W;x++)frame[y*W+x]=(y+x/3>365?2:y+x/3>235?1:0);
-  for(int i=0;i<5;i++){line(235+i*32,350,440+i*32,25,2);line(236+i*32,350,441+i*32,25,2);}break;
+ case 0:{
+  int horizon=H*3/5,sx=W*3/4,sy=horizon-H/8;
+  rect(0,0,W,horizon,TEAL);
+  rect(0,horizon,W,H-horizon,LAGOON);
+  disc(sx,sy,H/14,SUN);
+  for(int i=0;i<4;i++){
+   int y=sy-12-i*9,x=sx-80+i*9;
+   line(x,y,x+4,y+2,DEEP);line(x+4,y+2,x+8,y-1,DEEP);
+  }
+  for(int x=0;x<W;x++){
+   int u=x*600/W,t=(u+43)%170,r=t<85?t:170-t;
+   int ridge=r*H/620+(u%13)/3;
+   rect(x,horizon-ridge,1,ridge,SEA);
+   t=(u+80)%248;r=t<124?t:248-t;
+   ridge=(r>50?r-50:0)*H/710;
+   rect(x,horizon-ridge,1,ridge,DEEP);
+  }
+  u32 seed=31;
+  for(int i=0;i<110;i++){seed=seed*1664525u+1013904223u;int x=(seed>>12)%W;
+   seed=seed*1664525u+1013904223u;int y=horizon+3+(seed>>12)%(H-horizon-25);
+   rect(x,y,4+(seed%27),1,i%3?TEAL:SEA);}
+  for(int j=1;j<H/5;j+=4){int len=H/8-j/2;rect(sx-len/2+(j*17%9),horizon+j,len,1,j%3?SKY:ICE);}
+  sail(sx-8,horizon+H/10-37,38);
+  return;
+ }
  case 1: break;
  case 2:
   for(int x=0;x<W;x++){int t=(x+45)%230;int ridge=H*3/4-(t<115?t:230-t);rect(x,ridge,1,H-ridge,1);t=(x+120)%340;ridge=H*9/10-(t<170?t:340-t)/2;rect(x,ridge,1,H-ridge,2);}break;
