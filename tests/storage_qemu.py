@@ -77,8 +77,15 @@ def boot(image, disk, import_disk, bus, second, folder):
             command('theme Ocean',b'Theme changed')
             command('settings save',b'Notes and settings saved to disk')
             command('open TajWrite',b'Opening TajWrite')
-            for ch in 'hello world':key('spc' if ch==' ' else ch)
-            key('ctrl-s');time.sleep(.7);key('f1')
+            # Test the same editor key handler via paced serial input, avoiding
+            # dropped PS/2 key events on busy CI runners. PS/2 is tested separately.
+            time.sleep(1)
+            for ch in b'hello world':
+                proc.stdin.write(bytes([ch]));proc.stdin.flush();time.sleep(.25)
+            start=len(transcript)
+            proc.stdin.write(b'\x1d');proc.stdin.flush()  # Ctrl+S in TajOS
+            wait(rb'Saved to TajData disk',start)
+            time.sleep(1);key('f1')
             command('files',rb'Document1\.txt  11 bytes')
             # Require a successful marked demo disk write through this controller.
             command('fatexport SATAFILE.TXT',b'New FAT32 text file exported')
