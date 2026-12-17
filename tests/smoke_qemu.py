@@ -189,7 +189,7 @@ def main():
             command('native HELLO.TNA', rb'Hello from a standalone C program!')
             command('fatcat DOCS/NOTES.TXT', rb'Nested FAT32 directory test')
             command('lspci', rb'class [0-9A-F]{6}')
-            command('usbinfo', rb'Discovery only')
+            command('usbinfo', rb'Try usbmount for UHCI FAT storage')
             command('native BADIO.TNA', rb'Native program fault vector 13')
             command('native BADOP.TNA', rb'Native program fault vector 6')
             command('native LOOP.TNA', rb'Native program timed out')
