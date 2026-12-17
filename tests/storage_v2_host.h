@@ -22,7 +22,15 @@ static void test_storage_v2(void){
  assert(!smooth_edges&&!boot_sound&&!boot_splash&&!desktop_icons&&pointer_fast);
  struct taj_file *old=&fs_candidate;fs_zero(old,sizeof *old);old->magic=FS_MAGIC;old->kind=3;old->size=132;old->data[0]=4;old->data[1]=6;old->data[2]=1;old->data[3]=3;fs_copy(old->data+4,"Old",4);old->checksum=fs_hash(old);
  assert(fs_commit_record(FS_PREF_SLOT,old)==2);fs_init();prefs_load();assert(theme==0&&wallpaper==6&&eq(note,"Old"));
+ /* Automatic settings saves must never persist an unrelated unsaved note. */
+ copy(note,"Unsaved edit");theme=1;wallpaper=2;clock_12h=0;
  smooth_edges=boot_sound=boot_splash=desktop_icons=1;pointer_fast=0;
+ prefs_auto_save();assert(eq(prefs_status,"Settings saved to TajData"));
+ fs_init();theme=wallpaper=0;note[0]=0;prefs_load();
+ assert(theme==1&&wallpaper==2&&clock_12h==0&&eq(note,"Old"));
+ assert(smooth_edges&&boot_sound&&boot_splash&&desktop_icons&&!pointer_fast);
+ int prev_ready=disk_ready;disk_ready=0;prefs_auto_save();assert(eq(prefs_status,"RAM only - attach writable TajData"));disk_ready=prev_ready;
+ puts("PASS: automatic preferences save preserves previously saved notes");
  puts("PASS: 64-file TajFS, interrupted writes, delete tombstones, corrupt-copy recovery and saved settings");
 }
 static void fat_test_u16(u8*b,u32 v){b[0]=v;b[1]=v>>8;}

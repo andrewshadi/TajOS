@@ -58,7 +58,7 @@ static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f1
 static void spaces(const char**p){while(**p==' ')(*p)++;}
 static int parse(const char**p,int*v){spaces(p);int sign=1,n=0,d=0;if(**p=='-'){sign=-1;(*p)++;}while(**p>='0'&&**p<='9'){if(n>1000)return 0;n=n*10+*(*p)++-'0';d++;}if(!d||n>10000)return 0;*v=n*sign;return 1;}
 static void calc(const char*p){int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){puts("Division by zero.\n");return;}r=a/b;break;default:goto bad;}number(r);putc('\n');return;bad:puts("Usage: calc 12 * 5 (integers -10000 to 10000)\n");}
-static void banner(void){puts("\n  T A J O S   /   1.3.1\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
+static void banner(void){puts("\n  T A J O S   /   1.3.2\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
 static void halt(void){for(;;)__asm__ volatile("cli; hlt");}
 static void command(const char*s);
 static int power_open, power_requested;
@@ -90,6 +90,7 @@ static void box(int x,int y,int w,int h,u8 bg,u8 edge){rect(x,y,w,h,edge);rect(x
 static void draw(void);
 static int hit(int x,int y,int w,int h);
 #include "browser.h"
+static void prefs_auto_save(void);
 #include "desktop.h"
 #include "wallpaper.h"
 #include "launcher.h"
@@ -106,23 +107,45 @@ static int hit(int x,int y,int w,int h);
 #include "hardware.h"
 #include "usb.h"
 #include "net_diag.h"
-static const char *prefs_status="Ctrl+S saves notes and settings";
-static void prefs_load(void){
- if(!fs_preferences.magic)return;
- const u8*p=fs_preferences.data;if(p[0]>=(fs_preferences.size==132?6:THEMES)||p[1]>=WALLPAPERS||p[2]>1||p[3]>127||p[4+p[3]]!=0)return;
- for(unsigned i=0;i<p[3];i++)if(p[4+i]!='\n'&&(p[4+i]<32||p[4+i]>126))return;
- theme=fs_preferences.size==132?0:p[0];if(fs_preferences.size==136&&p[133]==1){smooth_edges=!!(p[132]&1);boot_sound=!!(p[132]&2);boot_splash=!!(p[132]&4);pointer_fast=!!(p[132]&8);desktop_icons=!!(p[132]&16);}wallpaper=p[1];clock_12h=p[2];fs_copy(note,p+4,p[3]+1);has_note=note[0]!=0;prefs_status="Restored from TajData";
+static const char *prefs_status="RAM only - no persistent disk";
+static const char *note_status="Ctrl+S saves notes";
+static const char *prefs_result(int r){
+ if(r==2)return "Settings saved to TajData";
+ if(fs_ambiguous)return "Multiple TajData disks - use one";
+ if(r==1)return "RAM only - attach writable TajData";
+ return "Save failed - check TajData v2";
 }
+static int prefs_valid(void){
+ if(!fs_preferences.magic||(fs_preferences.size!=132&&fs_preferences.size!=136))return 0;
+ const u8*p=fs_preferences.data;if(p[0]>=(fs_preferences.size==132?6:THEMES)||p[1]>=WALLPAPERS||p[2]>1||p[3]>127||p[4+p[3]]!=0)return 0;
+ for(unsigned i=0;i<p[3];i++)if(p[4+i]!='\n'&&(p[4+i]<32||p[4+i]>126))return 0;
+ return 1;
+}
+static void prefs_load(void){
+ prefs_status=!disk_ready?prefs_result(1):fs_version!=2||fs_fault?prefs_result(0):"Auto-save ready - TajData";
+ if(!prefs_valid())return;
+ const u8*p=fs_preferences.data;
+ theme=fs_preferences.size==132?0:p[0];if(fs_preferences.size==136&&p[133]==1){smooth_edges=!!(p[132]&1);boot_sound=!!(p[132]&2);boot_splash=!!(p[132]&4);pointer_fast=!!(p[132]&8);desktop_icons=!!(p[132]&16);}wallpaper=p[1];clock_12h=p[2];fs_copy(note,p+4,p[3]+1);has_note=note[0]!=0;
+ if(!fs_fault)prefs_status="Settings restored from TajData";
+ note_status="Note restored from TajData";
+}
+static int prefs_write(int save_note){
+ u8 data[136];fs_zero(data,sizeof data);data[0]=theme;data[1]=wallpaper;data[2]=clock_12h;
+ if(save_note){data[3]=nlen(note);fs_copy(data+4,note,data[3]+1);}
+ else if(prefs_valid()){data[3]=fs_preferences.data[3];fs_copy(data+4,fs_preferences.data+4,data[3]+1);}
+ data[132]=smooth_edges|(boot_sound<<1)|(boot_splash<<2)|(pointer_fast<<3)|(desktop_icons<<4);data[133]=1;
+ int r=fs_save_preferences(data);prefs_status=prefs_result(r);return r;
+}
+static void prefs_auto_save(void){prefs_write(0);}
 static void prefs_save(void){
- u8 data[136];fs_zero(data,sizeof data);data[0]=theme;data[1]=wallpaper;data[2]=clock_12h;data[3]=nlen(note);fs_copy(data+4,note,data[3]+1);data[132]=smooth_edges|(boot_sound<<1)|(boot_splash<<2)|(pointer_fast<<3)|(desktop_icons<<4);data[133]=1;
- int r=fs_save_preferences(data);prefs_status=r==2?"Notes and settings saved to disk":r==1?"RAM only - no persistent disk":"Save failed / needs TajData v2";
- puts(prefs_status);putc('\n');
+ int r=prefs_write(1);note_status=r==2?"Notes and settings saved to disk":r==1?"RAM only - no persistent disk":prefs_result(r);
+ puts(note_status);putc('\n');
 }
 #include "shell.h"
 #ifndef TAJ_HOST_TEST
 static void panic_hex(u32 n){for(int j=28;j>=0;j-=4)serial_char("0123456789ABCDEF"[(n>>j)&15]);}
 static void panic_field(int y,const char*label,u32 n){char hex[9];for(int i=0;i<8;i++)hex[i]="0123456789ABCDEF"[(n>>(28-i*4))&15];hex[8]=0;text(20,y,label,UI_TEXT);text(190,y,hex,15);}
-void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);u32 cr2=0;if(f[0]==14)__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_char(' ');panic_hex(cr2);serial_char('\r');serial_char('\n');if(video_ready){rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT / 1.3.1",11);panic_field(46,"Vector (hex):",f[0]);panic_field(60,"Error code (hex):",f[1]);panic_field(74,"Instruction EIP:",f[2]);if(f[0]==14)panic_field(88,"Page address CR2:",cr2);text(20,110,"Photograph this screen and report PC / VM model.",UI_TEXT);text(20,126,"Kernel halted. Restart the machine.",UI_TEXT);last_theme=-1;flush_frame();}halt();}
+void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);u32 cr2=0;if(f[0]==14)__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_char(' ');panic_hex(cr2);serial_char('\r');serial_char('\n');if(video_ready){rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT / 1.3.2",11);panic_field(46,"Vector (hex):",f[0]);panic_field(60,"Error code (hex):",f[1]);panic_field(74,"Instruction EIP:",f[2]);if(f[0]==14)panic_field(88,"Page address CR2:",cr2);text(20,110,"Photograph this screen and report PC / VM model.",UI_TEXT);text(20,126,"Kernel halted. Restart the machine.",UI_TEXT);last_theme=-1;flush_frame();}halt();}
 #endif
 static void shutdown(void){clip_on=0;power_requested=1;
 #ifndef TAJ_HOST_TEST
@@ -135,7 +158,7 @@ static void calc_button_geometry(int x,int y,int w,int h,int i,int j,int *bx,int
 static void draw_app_content(int a,int x,int y,int w,int h){
  if(a==5){browser_draw(x,y,w,h);return;}
  if(a==1){int rows=(h-46)/10,first=(int)row+1-rows-sb_offset;if(first< -sb_count)first=-sb_count;rect(x+5,y+22,w-10,h-41,19);for(int j=0;j<rows;j++){int r=first+j;if(r< -sb_count||r>(int)row)continue;const char *src=r<0?scrollback[(sb_head+r+SB)%SB]:term[r];for(int i=0;i<TC;i++)glyph(x+9+i*6,y+25+j*10,src[i],color==7?7:color==15?ICE:color);}if(!sb_offset&&(int)row>=first&&(int)row<first+rows)rect(x+9+col*6,y+33+(row-first)*10,5,1,10);text(x+7,y+h-14,sb_offset?"Scrollback / PgDn to return":"Up/Down: history  |  PgUp/PgDn: scroll",6);}
- if(a==2){int cols=(w-24)/6,rows=(h-58)/10; limited_text(x+7,y+22,prefs_status,(w-14)/6,6);box(x+6,y+35,w-12,h-57,UI_FIELD,4);int tx=0,ty=0;for(int i=0;note[i]&&ty<rows;i++){if(note[i]=='\n'){tx=0;ty++;}else{glyph(x+10+tx*6,y+38+ty*10,note[i],UI_TEXT);if(++tx==cols){tx=0;ty++;}}}if(ty<rows)rect(x+10+tx*6,y+46+ty*10,5,1,10);button(x+7,y+h-18,46,"Clear");button(x+57,y+h-18,46,"Save");text(x+111,y+h-15,"Ctrl+S",6);}
+ if(a==2){int cols=(w-24)/6,rows=(h-58)/10; limited_text(x+7,y+22,note_status,(w-14)/6,6);box(x+6,y+35,w-12,h-57,UI_FIELD,4);int tx=0,ty=0;for(int i=0;note[i]&&ty<rows;i++){if(note[i]=='\n'){tx=0;ty++;}else{glyph(x+10+tx*6,y+38+ty*10,note[i],UI_TEXT);if(++tx==cols){tx=0;ty++;}}}if(ty<rows)rect(x+10+tx*6,y+46+ty*10,5,1,10);button(x+7,y+h-18,46,"Clear");button(x+57,y+h-18,46,"Save");text(x+111,y+h-15,"Ctrl+S",6);}
  if(a==3){box(x+7,y+23,w-14,24,UI_FIELD,4);text(x+11,y+25,expr,UI_TEXT);text(x+11,y+36,result,15);const char *keys="789/456*123-0C=+";for(int j=0;j<4;j++)for(int i=0;i<4;i++){int bx,by,bw,bh;calc_button_geometry(x,y,w,h,i,j,&bx,&by,&bw,&bh);box(bx,by,bw,bh,(i==3)?9:3,5);int size=bh/16;if(size<1)size=1;if(size>4)size=4;glyph_large(bx+(bw-6*size)/2,by+(bh-10*size)/2,keys[j*4+i],UI_TEXT,size);}text(x+7,y+h-10,"Type expression or click keys",6);}
  if(a==4)settings_draw(x,y,w,h);
  if(a>=6&&a<=8)extra_draw(a,x,y,w,h);
@@ -179,7 +202,7 @@ static void draw(void){
  type_begin();apply_theme();
  int full=app&&windows[app].maximized==2;
  if(!full){wallpaper_draw();
- rect(0,0,W,17,NAVY);rect(0,16,W,1,LIGHT);sail(12,2,10);text(24,3,"TajOS 1.3.1",LIGHT);
+ rect(0,0,W,17,NAVY);rect(0,16,W,1,LIGHT);sail(12,2,10);text(24,3,"TajOS 1.3.2",LIGHT);
  text(112,3,disk_ready?(fs_fault?"Disk error":"TajData"):"RAM only",ICE);
  button(W-300,1,67,"Power");char day[16];date_text(day);text(W-70,3,day,LIGHT);
  text(W-219,3,video_scale==1?"Native 1x":smooth_edges?"Smooth 2x":"Sharp 2x",MIST);
@@ -198,13 +221,13 @@ static void draw(void){
 static void calculate(void){const char *p=expr;int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){const char*s="Division by zero";int i=0;while((result[i]=s[i]))i++;return;}r=a/b;break;default:goto bad;}int i=0,j=0;char tmp[12];u32 n=r<0?0u-(u32)r:(u32)r;if(r<0)result[i++]='-';do{tmp[j++]=(char)('0'+n%10);n/=10;}while(n);while(j)result[i++]=tmp[--j];result[i]=0;return;bad:{const char*s="Invalid expression";int i=0;while((result[i]=s[i]))i++;}}
 static void calc_key(char c){if(c=='C'||c=='c'){elen=0;expr[0]=result[0]=0;}else if(c=='='||c=='\n')calculate();else if(c=='\b'){if(elen)expr[--elen]=0;}else if(((c>='0'&&c<='9')||c=='+'||c=='-'||c=='*'||c=='/'||c==' ')&&elen<37){expr[elen++]=c;expr[elen]=0;result[0]=0;}}
 static void key(char c){if(c==30){keyboard_mouse=!keyboard_mouse;pointer_update(0,0,0);return;}if(keyboard_mouse){if(c>=1&&c<=4){pointer_update(c==3?-12:c==4?12:0,c==1?-12:c==2?12:0,0);return;}if(c=='\n'){pointer_update(0,0,1);pointer_update(0,0,0);return;}if(c==27){keyboard_mouse=0;return;}}if(power_open){if(c=='y'||c=='Y'||c=='\n'){power_open=0;shutdown();}else if(c==27||c=='n'||c=='N')power_open=0;return;}if(c==28){launcher_open=0;if(app)maximize(app,2);return;}if(c==25){launcher_toggle();return;}if(c==26){launcher_open=0;launch(0);return;}if(c==7){launcher_open=0;switch_app();return;}if(c>=17&&c<=24){launcher_open=0;launch(c-16);return;}if(launcher_open){launcher_key(c);return;}if(c==27&&app==5&&finding){finding=0;return;}if(c==27&&app==13&&renaming){files_key(c);return;}if(c==27){if(app&&windows[app].maximized==2)maximize(app,2);else minimize();return;}if(app==1){if(c==5){sb_offset+=8;if(sb_offset>sb_count)sb_offset=sb_count;return;}if(c==6){sb_offset-=8;if(sb_offset<0)sb_offset=0;return;}sb_offset=0;if(c==1||c==2){recall(c==1?-1:1);return;}if(c==12){clear();ilen=0;input[0]=0;history_pos=history_count;puts("taj> ");return;}if(c=='\n'){input[ilen]=0;putc('\n');remember_command(input);command(input);ilen=0;input[0]=0;history_pos=history_count;draft[0]=0;puts("taj> ");}else if(c=='\b'){if(ilen){ilen--;input[ilen]=0;putc(c);}}else if(c>=32&&c<=126&&ilen<127){input[ilen++]=c;input[ilen]=0;putc(c);}}
- else if((app==2||app==4||app==6)&&c==29){prefs_save();}
- else if(app==2){prefs_status="Edited - Ctrl+S to save";int n=0;while(note[n])n++;if(c=='\b'){if(n)note[n-1]=0;}else if((c=='\n'||(c>=32&&c<=126))&&n<127){note[n]=c;note[n+1]=0;}has_note=note[0]!=0;}
- else if(app==5){struct app_view v=app_view(5);browser_key(c,v.w,v.h);}else if(app==3)calc_key(c);else if(app==4&&(c=='s'||c=='S')){smooth_edges=!smooth_edges;last_theme=-1;prefs_status=smooth_edges?"Smooth 2x enabled":"Sharp 2x enabled";}else if(app==4&&(c=='t' ||c=='T')){theme=(theme+1)%THEMES;prefs_status="Edited - Ctrl+S to save";}else if(app==4&&(c=='w'||c=='W')){wallpaper=(wallpaper+1)%WALLPAPERS;prefs_status="Edited - Ctrl+S to save";}else if(app==11)doc_key(c);else if(app==12)sheet_key(c);else if(app==13)files_key(c);else if(app==14)arcade_key(c);else if(app>=9)game_key(app,c);else if(app==6){if(c==' ')watch_toggle();else if(c=='r'||c=='R')watch_reset();else if(c=='t'||c=='T')clock_12h=!clock_12h;}}
+ else if((app==2||app==4||app==6)&&c==29){if(app==2)prefs_save();else prefs_auto_save();}
+ else if(app==2){note_status="Edited - Ctrl+S to save";int n=0;while(note[n])n++;if(c=='\b'){if(n)note[n-1]=0;}else if((c=='\n'||(c>=32&&c<=126))&&n<127){note[n]=c;note[n+1]=0;}has_note=note[0]!=0;}
+ else if(app==5){struct app_view v=app_view(5);browser_key(c,v.w,v.h);}else if(app==3)calc_key(c);else if(app==4&&(c=='s'||c=='S')){smooth_edges=!smooth_edges;last_theme=-1;prefs_auto_save();}else if(app==4&&(c=='t' ||c=='T')){theme=(theme+1)%THEMES;prefs_auto_save();}else if(app==4&&(c=='w'||c=='W')){wallpaper=(wallpaper+1)%WALLPAPERS;prefs_auto_save();}else if(app==11)doc_key(c);else if(app==12)sheet_key(c);else if(app==13)files_key(c);else if(app==14)arcade_key(c);else if(app>=9)game_key(app,c);else if(app==6){if(c==' ')watch_toggle();else if(c=='r'||c=='R')watch_reset();else if(c=='t'||c=='T'){clock_12h=!clock_12h;prefs_auto_save();}}}
 static int hit(int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
 static void content_click(int a,int x,int y,int w,int h){
  if(a==5)browser_click(x,y,w,h,mx,my);
- if(a==2&&hit(x+7,y+h-18,46,15)){note[0]=0;has_note=0;}else if(a==2&&hit(x+57,y+h-18,46,15))prefs_save();
+ if(a==2&&hit(x+7,y+h-18,46,15)){note[0]=0;has_note=0;note_status="Edited - Ctrl+S to save";}else if(a==2&&hit(x+57,y+h-18,46,15))prefs_save();
  if(a==3){const char*keys="789/456*123-0C=+";for(int j=0;j<4;j++)for(int k=0;k<4;k++){int bx,by,bw,bh;calc_button_geometry(x,y,w,h,k,j,&bx,&by,&bw,&bh);if(hit(bx,by,bw,bh))calc_key(keys[j*4+k]);}}
  if(a==4)settings_click(x,y,w,h);
  if(a>=6&&a<=8)extra_click(a,x,y,w,h);

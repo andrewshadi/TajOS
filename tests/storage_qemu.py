@@ -9,7 +9,10 @@ def boot(image, disk, import_disk, bus, second, folder):
     qmp = str(folder/'storage.sock')
     if os.path.exists(qmp):
         os.unlink(qmp)
-    if bus == 'usb':
+    if bus == 'vdi':
+        drives = ['-drive', f'file={disk},format=vdi,if=ide,index=0']
+        expected = b'persistent ATA partition, LBA 8192'
+    elif bus == 'usb':
         drives = ['-device','piix3-usb-uhci,id=uhci',
                   '-drive',f'if=none,file={import_disk},format=raw,id=stick,readonly=on',
                   '-device','usb-storage,drive=stick,bus=uhci.0']
@@ -26,8 +29,9 @@ def boot(image, disk, import_disk, bus, second, folder):
                   '-drive', f'file={import_disk},format=raw,if=ide,index=3,snapshot=on']
         expected = b'IDE secondary master'
         drive_id = 3
+    boot_drives = ['-boot','c'] if bus == 'vdi' else ['-drive',f'file={image},format=raw,if=floppy,snapshot=on','-boot','a']
     proc = subprocess.Popen([shutil.which('qemu-system-i386'), '-m','32M','-vga','std','-display','none',
-        '-drive',f'file={image},format=raw,if=floppy,snapshot=on','-boot','a',*drives,'-nic','none',
+        *boot_drives,*drives,'-nic','none',
         '-serial','stdio','-monitor','none','-qmp',f'unix:{qmp},server=on,wait=off','-no-reboot'],
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     transcript=bytearray()
@@ -75,6 +79,40 @@ def boot(image, disk, import_disk, bus, second, folder):
             return
         command('storage',expected)
         command('disks',b'TajData')
+        if bus == 'vdi':
+            if second:
+                command('settings status',b'Settings restored from TajData')
+                command('theme',rb'\* Light')
+                command('wallpaper',rb'\* Lagoon')
+                command('settings status',b'Smooth: Off')
+                command('read',b'Cold reboot note')
+                assert b'Unsaved edit' not in transcript
+                command('files',rb'Document1\.txt  11 bytes')
+            else:
+                command('write Cold reboot note',b'Note edited')
+                command('settings save',b'Notes and settings saved to disk')
+                command('write Unsaved edit',b'Note edited')
+                key('f4')
+                time.sleep(1)
+                # Send the same Settings key events as real keyboard use.
+                for ch in b'tws':
+                    proc.stdin.write(bytes([ch]));proc.stdin.flush();time.sleep(1)
+                key('f1')
+                command('settings status',b'Settings saved to TajData')
+                command('theme',rb'\* Light')
+                command('wallpaper',rb'\* Lagoon')
+                command('settings status',b'Smooth: Off')
+                command('open TajWrite',b'Opening TajWrite')
+                time.sleep(1)
+                for ch in b'hello world':
+                    proc.stdin.write(bytes([ch]));proc.stdin.flush();time.sleep(.25)
+                start=len(transcript)
+                proc.stdin.write(b'\x1d');proc.stdin.flush()
+                wait(rb'Saved to TajData disk',start)
+                time.sleep(1);key('f1')
+                command('files',rb'Document1\.txt  11 bytes')
+            assert b'TAJ_KERNEL_FAULT' not in transcript
+            return
         command(f'fatmount {drive_id}',b'FAT32 mounted')
         command('fatcat WELCOME.TXT',b'This text was read from a real FAT32 volume')
         if second:
@@ -112,9 +150,15 @@ def boot(image, disk, import_disk, bus, second, folder):
         except subprocess.TimeoutExpired:proc.kill();proc.communicate()
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('--bus',choices=['ide','ahci','usb'],required=True);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('--bus',choices=['ide','ahci','usb','vdi'],required=True);a=p.parse_args()
     with tempfile.TemporaryDirectory(prefix='taj-storage-') as temp:
         folder=Path(temp);disk=folder/'TajData.img';import_disk=folder/'TajImport.img'
+        if a.bus == 'vdi':
+            disk=folder/'TajOS-VM-test.vdi'
+            shutil.copyfile(a.image,disk)
+            for second in (False,True):boot(None,disk,None,a.bus,second,folder)
+            print('PASS: bootable VDI with automatic settings, saved notes and documents surviving cold restart')
+            return
         subprocess.check_call(['python3',str(ROOT/'make_data_disk.py'),str(disk)])
         subprocess.check_call(['python3',str(ROOT/'make_fat_disk.py'),str(import_disk)])
         if a.bus == 'usb':

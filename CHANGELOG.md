@@ -1,3 +1,10 @@
+# TajOS 1.3.2 - Persistent Settings
+
+- Save settings automatically on writable TajData v2, including themes, wallpapers, clock format and system options.
+- Clarify unavailable storage and save-failure messages; leave unsaved Notes edits untouched.
+- Provide a bootable VDI with an integrated TajData partition for fresh VirtualBox VMs.
+- Require a cold-boot VDI persistence regression before release; retain the 1.44 MB floppy and separate ISO/data-disk path.
+
 # TajOS 1.3.1 Daybreak
 
 - **Settings redesign** provides exactly two themes, Dark and Light, with matching taskbar, menus, controls and app surfaces. Eight original colorful wallpaper designs have live thumbnails. Clock format, text smoothing, startup sound, splash, mouse speed and desktop icon visibility are adjustable. Save or Ctrl+S persists these options on TajData. Defaults restores the standard appearance.

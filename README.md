@@ -1,4 +1,4 @@
-# TajOS 1.3.1 Daybreak
+# TajOS 1.3.2 - Persistent Settings
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -14,9 +14,16 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 
 *Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
 
+## New in 1.3.2
+
+- Settings and clock format save automatically when a writable TajData v2 volume is attached. The Settings status reports when storage is missing or a save fails.
+- Fresh, self-contained 16 MiB BIOS VM disk (**TajOS-1.3.2-VM.vdi**) boots with a prepared writable 1 MiB TajData partition. Use it as a normal hard disk in VirtualBox, with no ISO or additional TajData disk.
+- The ISO and 1.44 MB floppy remain available. Keep existing TajData disks when upgrading, and back them up first.
+- Settings autosaves preserve the last explicitly saved note. Notes and office documents still need their own Save or Ctrl+S.
+
 ## New in 1.3.1
 
-- **Settings redesign** provides exactly two themes, Dark and Light, with matching taskbar, menus, controls and app surfaces. Eight original colorful wallpaper designs have live thumbnails. Clock format, text smoothing, startup sound, splash, mouse speed and desktop icon visibility are adjustable. Save or Ctrl+S persists these options on TajData. Defaults restores the standard appearance.
+- **Settings redesign** provides exactly two themes, Dark and Light, with matching taskbar, menus, controls and app surfaces. Eight original colorful wallpaper designs have live thumbnails. Clock format, text smoothing, startup sound, splash, mouse speed and desktop icon visibility are adjustable. These options now auto-save on TajData v2. Defaults restores the standard appearance.
 - Existing 1.3 TajData documents and notes remain readable. Existing theme selections map to Dark and wallpaper slots map to their new equivalents. Back up the disk before upgrading. New preference records use an extended format, so older versions may ignore the updated preferences.
 
 - **TajWeb** has three tabs with 16 history entries each, clickable link text, case-insensitive Find and up to 12 session bookmarks. Use Ctrl+L for the address bar, Ctrl+F for Find, Ctrl+D for bookmarks, and Left or Right for history when outside the address field. Type `?retro computers` to send a search to DuckDuckGo. Tabs reload on selection to save memory. Search results depend on network and site compatibility. Modern scripting still requires the optional host bridge.
@@ -31,7 +38,7 @@ Harbor brings a classic taskbar, navy title bars and a hand-drawn set of 14 app 
 
 - Open **Menu** and type to find an app. Click a running task to minimize or restore it.
 - Click the monitor beside the clock to show the desktop. Click the time to open Clock.
-- Higher resolutions smooth diagonal edges by default. Press **S** in Settings to switch between smooth and sharp 2× rendering for this session. The 640×480 and 800×600 modes stay at native 1×.
+- Higher resolutions smooth diagonal edges by default. Press **S** in Settings to switch between smooth and sharp 2× rendering. The 640×480 and 800×600 modes stay at native 1×.
 - Check the top bar for **TajData**, **RAM only** or **Disk error** before saving.
 
 ## Features
@@ -67,7 +74,13 @@ No native UEFI, NVMe, Wi-Fi, xHCI or full USB device stack. AHCI support is limi
 
 For upgrades, extract into a new folder and keep a backup of your existing `TajData.img`.
 
-Download **TajOS-1.3.1.zip** or **TajOS-1.3.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.3.2.zip** or **TajOS-1.3.2.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+
+### VirtualBox with persistent storage
+
+For a fresh VM, download **TajOS-1.3.2-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk, without an ISO. Keep the disk in normal writable mode, and avoid restoring old snapshots if you want recent saves to survive. Do not attach a second TajData disk.
+
+For an existing VM containing saved data, prefer upgrading its ISO and retaining its existing data disk. See [storage setup](STORAGE.md).
 
 ### Input compatibility and crash reporting
 
@@ -88,7 +101,7 @@ Previous releases remain available and are not overwritten.
 
 ### Persistent documents and spreadsheets
 
-TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. New v2 disks hold 64 files of up to 4060 bytes each; use Ctrl+S in Notes or Settings (or `settings save` in Terminal) to save notes, theme, wallpaper and clock format. Old v1 disks retain their original 12-file format. Use `disks` and `fatmount N` to browse supported FAT volumes. TajOS never installs or formats arbitrary drives. The boot image remains 1,474,560 bytes; the separate writable data disk is 1 MiB.
+TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. New v2 disks hold 64 files of up to 4060 bytes each; settings auto-save on v2 disks, and Ctrl+S in Notes (or `settings save` in Terminal) saves notes explicitly. Old v1 disks retain their original 12-file format. Use `disks` and `fatmount N` to browse supported FAT volumes. TajOS never installs or formats arbitrary drives. The boot image remains 1,474,560 bytes; the separate writable data disk is 1 MiB.
 
 ## Build and test
 

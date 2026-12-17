@@ -27,10 +27,10 @@ static void cpu_details(char brand[49],char hyper[13],u32 *logical,u32 *features
 #endif
 }
 static void tajfetch(void){char cpu[13],brand[49],hyper[13],up[16];u32 logical,features;get_cpu(cpu);cpu_details(brand,hyper,&logical,&features);timer_text(up,ticks);
- puts("TTTTTTT  TAJOS 1.3.1 / x86\n   T     CPU vendor: ");puts(cpu);puts("\n   T     CPU: ");char *p=brand;while(*p==' ')p++;puts(*p?p:cpu);puts("\n   T     Logical CPUs (CPUID): ");unsigned_number(logical);puts("\n         CPU features:");if(features&(1u<<25))puts(" SSE");if(features&(1u<<26))puts(" SSE2");if(features&(1u<<4))puts(" TSC");puts("\n         VM: ");puts(hyper[0]?hyper:"not reported");puts("\n         Display: ");unsigned_number(W*video_scale);putc('x');unsigned_number(H*video_scale);puts("\n         BIOS RAM: ");unsigned kb=bios_memory();if(kb){unsigned_number(kb/1024);puts(" MiB (BIOS estimate)");}else puts("unknown");puts("\n         Uptime: ");puts(up);puts("\n         Theme: ");puts(theme_names[theme]);puts("\n         Kernel threads: 3\n        Shell: TajShell\n");}
+ puts("TTTTTTT  TAJOS 1.3.2 / x86\n   T     CPU vendor: ");puts(cpu);puts("\n   T     CPU: ");char *p=brand;while(*p==' ')p++;puts(*p?p:cpu);puts("\n   T     Logical CPUs (CPUID): ");unsigned_number(logical);puts("\n         CPU features:");if(features&(1u<<25))puts(" SSE");if(features&(1u<<26))puts(" SSE2");if(features&(1u<<4))puts(" TSC");puts("\n         VM: ");puts(hyper[0]?hyper:"not reported");puts("\n         Display: ");unsigned_number(W*video_scale);putc('x');unsigned_number(H*video_scale);puts("\n         BIOS RAM: ");unsigned kb=bios_memory();if(kb){unsigned_number(kb/1024);puts(" MiB (BIOS estimate)");}else puts("unknown");puts("\n         Uptime: ");puts(up);puts("\n         Theme: ");puts(theme_names[theme]);puts("\n         Kernel threads: 3\n        Shell: TajShell\n");}
 static void command(const char*s){while(*s==' ')s++;if(!*s)return;
  if(eq(s,"help")){puts("SYSTEM: tajfetch date uptime uname ps perf bootinfo\n        worker start|stop | paging [on]\nAPPS:   apps open NAME theme [NAME] wallpaper [NAME] desktop\nFILES:  files storage disks fatmount [N] fatls [PATH]\n        storage init CONFIRM (empty DA partition)\n        settings save (notes/theme/wallpaper)\n        fatimport NAME.TXT | fatrun NAME.TJB\n        fatcat PATH | fatrename OLD.TXT NEW.TXT\n        fatcopy SOURCE NEW.TXT\n        fatexport NAME.TXT (marked demo disk)\n        native NAME.TNA [INPUT]\nAUDIO:  beep | audio test | play NAME.WAV | soundoff\nHW:     lspci | usbmount | usbinfo | mouseinfo\nSHELL:  clear echo calc history help\nNOTES:  write TEXT read ls cat note.txt\n        wc note.txt rm\nNET:    netinfo | dns HOST | ping HOST\nPOWER:  shutdown reboot halt\nUp/Down history | PgUp/PgDn scrollback\nSuper / Alt+Space launcher | Alt+Tab switch\nF9: keyboard pointer | F10: show desktop\n");}
- else if(eq(s,"about")||eq(s,"version")||eq(s,"uname"))puts("TajOS 1.3.1 i386 / custom BIOS kernel\n");
+ else if(eq(s,"about")||eq(s,"version")||eq(s,"uname"))puts("TajOS 1.3.2 i386 / custom BIOS kernel\n");
  else if(eq(s,"bootinfo")){puts("Two-stage BIOS loader; kernel load address: 1 MiB\nKernel capacity: 1472000 bytes\n");
 #ifndef TAJ_HOST_TEST
  puts("Checksum verified; kernel loaded (sector padded): ");unsigned_number(*(volatile u32*)0x5204);puts(" bytes\n");
@@ -70,24 +70,25 @@ static void command(const char*s){while(*s==' ')s++;if(!*s)return;
  else if(eq(s,"storage")){if(disk_ready){puts(fs_drive<4?(fs_base?"TajData: persistent ATA partition, LBA ":"TajData: dedicated persistent ATA disk, LBA "):(fs_base?"TajData: persistent AHCI partition, LBA ":"TajData: dedicated persistent AHCI disk, LBA "));number(fs_base);putc('\n');puts(block_name(fs_drive));puts(" / format v");number(fs_version);puts(" / slots ");number(fs_limit);if(fs_fault)puts(" / WRITE FAULT: reboot");putc('\n');}else puts(fs_ambiguous?"TajData: multiple marked disks; RAM only.\n":"TajData: RAM only. No prepared storage.\n");}
  else if(eq(s,"disks")){for(int i=0;i<BLOCK_COUNT;i++)if(block_capacity[i]){number(i);puts(": ");puts(block_name(i));puts(" / MiB ");number(block_capacity[i]/2048);if(i==fs_drive)puts(" / TajData");putc('\n');}puts("Only explicitly marked disks are writable.\n");}
  else if(eq(s,"settings save"))prefs_save();
+ else if(eq(s,"settings status")){puts(prefs_status);puts("\nTheme: ");puts(theme_names[theme]);puts("\nWallpaper: ");puts(wallpaper_names[wallpaper]);puts(smooth_edges?"\nSmooth: On\n":"\nSmooth: Off\n");}
  else if(eq(s,"storage init"))puts("Requires a blank MBR type DA partition.\nBack up disk first. No RAM files allowed.\nTo initialize: storage init CONFIRM\n");
  else if(eq(s,"storage init CONFIRM"))puts(fs_prepare()?"TajData ready. Saves persist on disk.\n":"Not initialized: need one empty type DA partition; no RAM files.\n");
  else if(eq(s,"files")){for(int i=0;i<FS_SLOTS;i++)if(files[i].magic){puts(files[i].name);puts(files[i].kind==1?".txt  ":".tsv  ");unsigned_number(files[i].size);puts(" bytes\n");}}
  else if(eq(s,"apps")){for(int i=1;i<=APPS;i++){if(i<=8){putc('F');number(i);puts("  ");}else puts("    ");puts(names[i]);putc('\n');}}
  else if(starts(s,"open ")){int a=app_id(s+5);if(a){puts("Opening ");puts(names[a]);putc('\n');launch(a);}else puts("Unknown app. Use apps.\n");}
  else if(eq(s,"wallpaper")||eq(s,"wallpaper list")){for(int i=0;i<WALLPAPERS;i++){puts(i==wallpaper?"* ":"  ");puts(wallpaper_names[i]);putc('\n');}}
- else if(starts(s,"wallpaper ")){for(int i=0;i<WALLPAPERS;i++)if(same_ci(s+10,wallpaper_names[i])){wallpaper=i;puts("Wallpaper changed.\n");return;}puts("Unknown wallpaper. Use wallpaper.\n");}
+ else if(starts(s,"wallpaper ")){for(int i=0;i<WALLPAPERS;i++)if(same_ci(s+10,wallpaper_names[i])){wallpaper=i;prefs_auto_save();puts("Wallpaper changed.\n");return;}puts("Unknown wallpaper. Use wallpaper.\n");}
  else if(eq(s,"theme")||eq(s,"theme list")){for(int i=0;i<THEMES;i++){puts(i==theme?"* ":"  ");puts(theme_names[i]);putc('\n');}}
- else if(starts(s,"theme ")){for(int i=0;i<THEMES;i++)if(same_ci(s+6,theme_names[i])){theme=i;puts("Theme changed.\n");return;}puts("Unknown theme. Use theme.\n");}
+ else if(starts(s,"theme ")){for(int i=0;i<THEMES;i++)if(same_ci(s+6,theme_names[i])){theme=i;prefs_auto_save();puts("Theme changed.\n");return;}puts("Unknown theme. Use theme.\n");}
  else if(eq(s,"history")){for(int i=0;i<history_count;i++){number(i+1);puts("  ");puts(history[i]);putc('\n');}}
  else if(eq(s,"clear"))clear();
  else if(starts(s,"echo ")){puts(s+5);putc('\n');}
  else if(starts(s,"calc "))calc(s+5);
- else if(starts(s,"write ")){copy(note,s+6);has_note=note[0]!=0;puts("Note edited; use settings save to persist.\n");}
+ else if(starts(s,"write ")){copy(note,s+6);has_note=note[0]!=0;note_status="Edited - Ctrl+S to save";puts("Note edited; use settings save to persist.\n");}
  else if(eq(s,"read")||eq(s,"cat note.txt")){if(has_note){puts(note);putc('\n');}else puts("No note.\n");}
  else if(eq(s,"ls"))puts(has_note?"note.txt (use settings save)\n":"(empty note store)\n");
  else if(eq(s,"wc note.txt")){unsigned n=nlen(note),words=0,lines=n?1:0;int in_word=0;for(unsigned i=0;i<n;i++){int ws=note[i]==' '||note[i]=='\n'||note[i]=='\t';if(!ws&&!in_word)words++;in_word=!ws;if(note[i]=='\n')lines++;}unsigned_number(n);puts(" bytes, ");unsigned_number(words);puts(" words, ");unsigned_number(lines);puts(" lines\n");}
- else if(eq(s,"rm")||eq(s,"rm note.txt")){has_note=0;note[0]=0;puts("Note deleted.\n");}
+ else if(eq(s,"rm")||eq(s,"rm note.txt")){has_note=0;note[0]=0;note_status="Edited - Ctrl+S to save";puts("Note deleted.\n");}
  else if(starts(s,"color ")){const char*c=s+6;if(eq(c,"cyan"))color=15;else if(eq(c,"green"))color=12;else if(eq(c,"white"))color=7;else if(eq(c,"amber"))color=13;else {puts("Choose cyan, green, white or amber.\n");return;}puts("Text color changed.\n");}
  else if(eq(s,"shutdown")||eq(s,"poweroff"))shutdown();
  else if(eq(s,"halt")){puts("CPU halted. Close the VM to power off.\n");halt();}
