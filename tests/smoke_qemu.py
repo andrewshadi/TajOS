@@ -78,9 +78,9 @@ def main():
             def command(text, expected):
                 start = len(transcript)
                 send(text.encode('ascii') + b'\n')
-                match = wait_for(expected, start)
+                wait_for(expected, start)
                 wait_for(rb'taj> ', start)
-                return match
+                return re.search(expected, transcript[start:])
 
             wait_for(rb'TAJ_READY\r\n', timeout=60)
             assert b"TAJ_SPLASH_DONE" in transcript
@@ -138,7 +138,7 @@ def main():
             print(f'PASS: actual guest F11 fullscreen and Escape restore at {normal[0]}x{normal[1]}', flush=True)
             # Actual PS/2 relative motion on floppy, ISO and USB-HDD boots.
             def pointer():
-                m=command('mouseinfo', rb'Pointer: (\d+),(\d+)')
+                m=command('mouseinfo', rb'Pointer: (\d+),(\d+)\r?\n')
                 return tuple(map(int,m.groups()))
             x,y=pointer()
             qmp_call('input-send-event', {'events':[{'type':'rel','data':{'axis':'x','value':24}},{'type':'rel','data':{'axis':'y','value':12}}]})
