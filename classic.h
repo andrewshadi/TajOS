@@ -1,5 +1,8 @@
 /* TajOS Harbor shell. Reserved palette entries above the 6x6x6 image cube. */
 enum { SILVER=236, LIGHT, SHADE, INK, NAVY, TEAL, SEA, SKY, ICE, SUN, GOLD, CORAL, GRASS, DEEP, LAGOON, MIST, DUSK, FOAM, COBALT, VIOLET };
+#define UI_TEXT 18
+#define UI_FIELD 16
+#define CHROME_TEXT (theme?INK:LIGHT)
 static void shell_colors(void){
  static const u8 rgb[][3]={
  {202,207,209},{247,251,252},{115,126,136},{24,36,50},{24,49,111},
@@ -7,16 +10,17 @@ static void shell_colors(void){
  {246,186,61},{232,93,64},{52,174,111},{16,69,90},{4,102,116},
  {189,224,221},{60,119,147},{228,250,240},{49,98,199},{139,89,180}};
  for(int i=0;i<20;i++)for(int c=0;c<3;c++)palette[SILVER+i][c]=rgb[i][c];
+ if(!theme){const u8 dark[2][3]={{39,57,76},{11,23,37}};for(int c=0;c<3;c++){palette[SILVER][c]=dark[0][c];palette[SHADE][c]=dark[1][c];palette[NAVY][c]=rgb[4][c];}}
 }
 static void bevel(int x,int y,int w,int h,int down){
  if(w<4||h<4)return;
- rect(x,y,w,h,down?MIST:SILVER);
- rect(x,y,w,1,down?INK:LIGHT);rect(x,y,1,h,down?INK:LIGHT);
- rect(x,y+h-1,w,1,down?LIGHT:INK);rect(x+w-1,y,1,h,down?LIGHT:INK);
+ rect(x,y,w,h,down?(theme?MIST:COBALT):SILVER);
+ rect(x,y,w,1,down?INK:(theme?LIGHT:SKY));rect(x,y,1,h,down?INK:(theme?LIGHT:SKY));
+ rect(x,y+h-1,w,1,down?(theme?LIGHT:SKY):INK);rect(x+w-1,y,1,h,down?(theme?LIGHT:SKY):INK);
  rect(x+1,y+h-2,w-2,1,down?SILVER:SHADE);rect(x+w-2,y+1,1,h-2,down?SILVER:SHADE);
 }
 static void button(int x,int y,int w,const char*s){
- int n=0;while(s[n])n++;bevel(x,y,w,15,0);text(x+(w-6*n)/2,y+2,s,INK);
+ int n=0;while(s[n])n++;bevel(x,y,w,15,0);text(x+(w-6*n)/2,y+2,s,CHROME_TEXT);
 }
 static void disc(int x,int y,int r,u8 c){
  for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++)if(i*i+j*j<=r*r)pixel(x+i,y+j,c);
@@ -45,6 +49,7 @@ static void icon(int x,int y,int a){
  case 8:disc(x+9,y+8,8,INK);disc(x+9,y+8,7,SUN);disc(x+6,y+6,2,CORAL);disc(x+11,y+4,2,COBALT);disc(x+6,y+11,2,GRASS);line(x+10,y+15,x+20,y+1,INK);line(x+11,y+15,x+21,y+1,GOLD);break;
  case 9:for(int i=0;i<5;i++)rect(x+2+i*3,y+9-(i>1?5:0),4,4,GRASS);rect(x+5,y+5,4,5,GRASS);pixel(x+16,y+6,INK);disc(x+19,y+12,2,CORAL);break;
  case 10:for(int i=0;i<2;i++){rect(x+7+i*6,y,1,17,INK);rect(x+2,y+5+i*6,17,1,INK);}disc(x+4,y+2,2,SUN);disc(x+4,y+2,1,TEAL);line(x+8,y+6,x+12,y+10,CORAL);line(x+12,y+6,x+8,y+10,CORAL);break;
+ case 14:box(x+1,y+3,20,12,COBALT,INK);rect(x+4,y+8,7,2,LIGHT);rect(x+6,y+6,2,6,LIGHT);disc(x+14,y+10,2,GOLD);disc(x+18,y+7,2,CORAL);break;
  case 13:box(x+1,y+2,9,5,GOLD,INK);box(x+1,y+5,20,11,GOLD,INK);rect(x+2,y+6,18,2,SUN);rect(x+4,y+4,14,2,LIGHT);break;
  }
 }

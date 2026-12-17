@@ -17,8 +17,12 @@ static void test_storage_v2(void){
  mock_disk[fs_record_lba(0,fs_bank[0])*512+36]^=1;fs_init();assert(files[0].size==4&&!memcmp(files[0].data,"data",4));
  for(int i=1;i<64;i++){char name[24]="File";digits(name+4,i);assert(fs_save(i,1,name,"x",1)==2);}
  fs_init();assert(fs_free()==-1&&fs_find("File63",1)==63);fselected=63;files_scroll_clamp(240,1);assert(fscroll>0);launch(13);draw();launch(0);
- theme=4;wallpaper=7;clock_12h=1;copy(note,"Persistent note");has_note=1;prefs_save();
- fs_init();theme=wallpaper=clock_12h=0;note[0]=0;has_note=0;prefs_load();assert(theme==4&&wallpaper==7&&clock_12h==1&&has_note&&eq(note,"Persistent note"));
+ theme=1;wallpaper=7;clock_12h=1;smooth_edges=boot_sound=boot_splash=desktop_icons=0;pointer_fast=1;copy(note,"Persistent note");has_note=1;prefs_save();
+ fs_init();theme=wallpaper=clock_12h=0;note[0]=0;has_note=0;smooth_edges=boot_sound=boot_splash=desktop_icons=1;pointer_fast=0;prefs_load();assert(theme==1&&wallpaper==7&&clock_12h==1&&has_note&&eq(note,"Persistent note"));
+ assert(!smooth_edges&&!boot_sound&&!boot_splash&&!desktop_icons&&pointer_fast);
+ struct taj_file *old=&fs_candidate;fs_zero(old,sizeof *old);old->magic=FS_MAGIC;old->kind=3;old->size=132;old->data[0]=4;old->data[1]=6;old->data[2]=1;old->data[3]=3;fs_copy(old->data+4,"Old",4);old->checksum=fs_hash(old);
+ assert(fs_commit_record(FS_PREF_SLOT,old)==2);fs_init();prefs_load();assert(theme==0&&wallpaper==6&&eq(note,"Old"));
+ smooth_edges=boot_sound=boot_splash=desktop_icons=1;pointer_fast=0;
  puts("PASS: 64-file TajFS, interrupted writes, delete tombstones, corrupt-copy recovery and saved settings");
 }
 static void fat_test_u16(u8*b,u32 v){b[0]=v;b[1]=v>>8;}

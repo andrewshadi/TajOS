@@ -1,18 +1,33 @@
-# TajOS 1.3
+# TajOS 1.3.1 Daybreak
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
 TajOS is written in freestanding C and GNU assembly, with human-directed AI-assisted development. It is intended for retro computing, operating-system education and resource-constrained machines. Its native networking needs no host browser, Linux kernel, Python helper or AI service at runtime.
 
-![Desktop](screenshots/1.3-desktop.png)
-![Application menu](screenshots/1.3-menu.png)
-![Terminal and Clock](screenshots/1.3-windows.png)
+![Desktop](screenshots/1.3.1-131-desktop.png)
+![Dark Settings](screenshots/1.3.1-131-dark.png)
+![Light Settings](screenshots/1.3.1-131-light.png)
+![Wallpapers](screenshots/1.3.1-wallpapers.png)
+![TajWeb](screenshots/1.3.1-day-web.png)
+![Game Center](screenshots/1.3.1-day-games.png)
+![Beacon](screenshots/1.3.1-day-beacon.png)
 
 *Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
 
+## New in 1.3.1
+
+- **Settings redesign** provides exactly two themes, Dark and Light, with matching taskbar, menus, controls and app surfaces. Eight original colorful wallpaper designs have live thumbnails. Clock format, text smoothing, startup sound, splash, mouse speed and desktop icon visibility are adjustable. Save or Ctrl+S persists these options on TajData. Defaults restores the standard appearance.
+- Existing 1.3 TajData documents and notes remain readable. Existing theme selections map to Dark and wallpaper slots map to their new equivalents. Back up the disk before upgrading. New preference records use an extended format, so older versions may ignore the updated preferences.
+
+- **TajWeb** has three tabs with 16 history entries each, clickable link text, case-insensitive Find and up to 12 session bookmarks. Use Ctrl+L for the address bar, Ctrl+F for Find, Ctrl+D for bookmarks, and Left or Right for history when outside the address field. Type `?retro computers` to send a search to DuckDuckGo. Tabs reload on selection to save memory. Search results depend on network and site compatibility. Modern scripting still requires the optional host bridge.
+- **Game Center** opens from Games in the menu. Pick Snake, Tic-Tac-Toe or Beacon. In Beacon, click a tile or use the arrows and Space to flip it and its neighbors. Switch all lights off to win. R makes a new board and M returns to the game list.
+- **Read-only USB** supports a directly attached full-speed UHCI mass storage disk. Use a test VM with PS/2 input. Mounting resets the controller. Run `usbinfo`, `usbmount`, `fatls`, then `fatcat WELCOME.TXT` or `fatimport WELCOME.TXT` with a file on your stick. See [storage setup](https://github.com/andrewshadi/TajOS/blob/v1.3.1/STORAGE.md).
+- **Sharper type** uses anti-aliased 12×20 glyphs in smooth 2× modes. Press S in Settings to switch rendering. The two lowest resolutions retain compact 1× text.
+- **Startup** adds a sailboat splash and an original four-note PC-speaker chime. Sound requires an enabled speaker or emulator audio backend.
+
 ## Harbor desktop
 
-Harbor brings a classic silver taskbar, navy title bars and a hand-drawn set of 13 app icons to the 1.44 MB boot floppy.
+Harbor brings a classic taskbar, navy title bars and a hand-drawn set of 14 app icons to the 1.44 MB boot floppy.
 
 - Open **Menu** and type to find an app. Click a running task to minimize or restore it.
 - Click the monitor beside the clock to show the desktop. Click the time to open Clock.
@@ -23,7 +38,7 @@ Harbor brings a classic silver taskbar, navy title bars and a hand-drawn set of 
 
 - 1,474,560-byte bootable floppy image; two-stage BIOS loader and preemptive kernel multitasking.
 - Widescreen VBE modes (1920×1080, 1600×900 or 1280×720 when advertised), with legacy 1280×1024/1024×768/800×600/640×480 fallback. Choose a resolution with 0–7 in the four-second boot menu (Enter/0 = automatic). Run `make legacy` for forced 640×480 and 800×600 floppy images; these use native 1× rendering. F11 fills the guest display using native client layouts; Escape or F11 restores the window. Maximize expands the actual app workspace. Paint uses a native logical-pixel viewport, retaining artwork at its original coordinates; Terminal aligns its visible history at the top when space permits. Drag the lower-right corner to resize normal windows. TajWeb reflows paragraphs and preserves clickable links.
-- TajWrite, TajSheets, TajFiles, TajWeb, TajFetch, games, utilities, eight wallpapers and six themes.
+- TajWrite, TajSheets, TajFiles, TajWeb, TajFetch, games, utilities, eight wallpapers and two themes.
 - Native IPv4, DHCP, DNS, HTTP and TLS 1.2 with BearSSL certificate verification; HTML via Hubbub, basic embedded CSS, baseline JPEG, PNG, GIF, BMP and gzip.
 - Clean TajWeb home page with bookmarks. Offline diagnostics remain available at `taj://images` and `taj://demo`.
 - External bytecode and limited native x86 applications, C SDK, system calls, initial ring-3 execution and paging.
@@ -46,13 +61,13 @@ The 16 MiB RAM and 9 MiB VRAM figures are based on user-reported VirtualBox test
 | Network (optional) | Supported wired Ethernet (RTL8139 or Intel 82540EM) | Intel PRO/1000 MT Desktop, NAT; hardware clock UTC |
 | Audio (optional) | PC speaker or supported AC97 | ICH AC97 |
 
-No native UEFI, NVMe, Wi-Fi, USB mass storage or full USB device stack. AHCI support is limited to the first compatible controller and 512-byte logical sectors; physical hardware remains unverified. Older CPUs without RDRAND cannot use the current native HTTPS implementation. Do not infer real-PC compatibility from VM tests.
+No native UEFI, NVMe, Wi-Fi, xHCI or full USB device stack. AHCI support is limited to the first compatible controller and 512-byte logical sectors; physical hardware remains unverified. Older CPUs without RDRAND cannot use the current native HTTPS implementation. Do not infer real-PC compatibility from VM tests.
 
 ## Try it
 
 For upgrades, extract into a new folder and keep a backup of your existing `TajData.img`.
 
-Download **TajOS-1.3.zip** or **TajOS-1.3.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.3.1.zip** or **TajOS-1.3.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
 
 ### Input compatibility and crash reporting
 
@@ -66,7 +81,7 @@ containing the original 1.44 MB payload. The separate floppy and CD formats
 remain available. Flash only the USB image with Etcher, selecting a disposable
 USB drive: flashing erases the selected drive. Boot with Legacy BIOS/CSM and
 USB-HDD support. Native UEFI and Secure Boot are not supported. The loader
-uses BIOS EDD reads; this does not add a native USB driver to TajOS.
+uses BIOS EDD reads. For file access after boot see [UHCI storage](STORAGE.md#read-a-usb-stick).
 The partition is a raw OS partition, not a mountable FAT filesystem.
 QEMU USB boot passed the full guest smoke test; physical machines are not yet verified. Widescreen and F11 changes are covered by guest framebuffer tests. VirtualBox host fullscreen is separate (Host+F); guest resolution is selected at boot, not dynamically resized.
 Previous releases remain available and are not overwritten.

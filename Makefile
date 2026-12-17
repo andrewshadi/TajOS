@@ -17,7 +17,7 @@ entry.o: entry.S
 	$(AS) --32 $< -o $@
 switch.o: switch.S
 	$(AS) --32 $< -o $@
-kernel.o: kernel.c Makefile css_basic.h image_extra.h jpeg_native.h jpeg_demo.h tests/web_host.h tests/more_host.h font.h browser.h port/ns_adapter.h port/tls_client.h port/tls_roots.h native_png.h gzip.h native_demo.h net.h scheduler.h desktop.h classic.h wallpaper.h clock.h render.h shell.h launcher.h games.h e1000.h office.h office_storage.h block.h ahci.h fat32.h fat_write.h sound.h tajvm.h native_app.h paging.h hardware.h net_diag.h
+kernel.o: kernel.c Makefile css_basic.h image_extra.h jpeg_native.h jpeg_demo.h tests/web_host.h tests/more_host.h font.h browser.h port/ns_adapter.h port/tls_client.h port/tls_roots.h native_png.h gzip.h native_demo.h net.h scheduler.h desktop.h classic.h settings.h usb.h web_nav.h web_tools.h arcade.h type_hd.h font_hd.h wallpaper.h clock.h render.h shell.h launcher.h games.h e1000.h office.h office_storage.h block.h ahci.h fat32.h fat_write.h sound.h tajvm.h native_app.h paging.h hardware.h net_diag.h
 	$(CC) $(CFLAGS) -O2 -c $< -o $@
 port/ns-guest.o: $(wildcard port/*.c port/*.h port/include/*.h port/build.sh) $(shell find vendor/libhubbub vendor/libparserutils -type f)
 	sh port/build.sh guest
@@ -39,7 +39,7 @@ clean:
 	rm -rf port/obj-guest port/obj-host port/ns-guest.o port/test32 port/test32.o port/obj-tls port/bearssl.a
 
 .PHONY: test
-test: css_basic.h image_extra.h jpeg_native.h jpeg_demo.h tests/web_host.h tests/more_host.h tests/fat_host.h tests/storage_v2_host.h tests/max_host.h make_fat_disk.py test_gui.c kernel.c desktop.h classic.h wallpaper.h scheduler.h browser.h native_png.h gzip.h native_demo.h net.h font.h clock.h render.h shell.h launcher.h games.h e1000.h office.h office_storage.h block.h ahci.h fat32.h fat_write.h sound.h tajvm.h native_app.h paging.h hardware.h net_diag.h
+test: css_basic.h image_extra.h jpeg_native.h jpeg_demo.h tests/web_host.h tests/more_host.h tests/fat_host.h tests/storage_v2_host.h tests/max_host.h make_fat_disk.py test_gui.c kernel.c desktop.h classic.h settings.h usb.h web_nav.h web_tools.h arcade.h type_hd.h font_hd.h wallpaper.h scheduler.h browser.h native_png.h gzip.h native_demo.h net.h font.h clock.h render.h shell.h launcher.h games.h e1000.h office.h office_storage.h block.h ahci.h fat32.h fat_write.h sound.h tajvm.h native_app.h paging.h hardware.h net_diag.h
 	sh port/build.sh host
 	$(CC) -O1 -g -fwrapv -fsanitize=address,undefined -fno-pie -no-pie -fno-omit-frame-pointer test_gui.c vendor/tjpgd/tjpgd.c port/obj-host/*.o -o test_gui
 	rm -f TajImport-test.img

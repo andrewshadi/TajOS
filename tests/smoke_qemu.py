@@ -83,6 +83,7 @@ def main():
                 return match
 
             wait_for(rb'TAJ_READY\r\n', timeout=60)
+            assert b"TAJ_SPLASH_DONE" in transcript
             # Open the launcher through real PS/2 keyboard emulation.
             sock = socket.socket(socket.AF_UNIX)
             sock.settimeout(5)

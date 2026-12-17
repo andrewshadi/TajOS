@@ -11,11 +11,11 @@ static int video_format_read(struct video_format*f,const volatile u8*i,int linea
 #ifndef TAJ_HOST_TEST
 static struct video_format video;
 static int video_ready;
-static int video_config(void){const volatile u8*i=(const volatile u8*)0x5000,*c=(const volatile u8*)0x5400;int lin=video_u32(c)==0x41534556u&&video_u16(c+4)>=0x300;if((!lin||!video_format_read(&video,i,1))&&!video_format_read(&video,i,0))return 0;video_scale=video.width<=800?1:2;W=video.width/video_scale;H=video.height/video_scale;if(video.width%(16*video_scale)||video.height%video_scale||W>FRAME_W||H>FRAME_H||W<512||H<360)return 0;video_ready=1;return 1;}
+static int video_config(void){const volatile u8*i=(const volatile u8*)0x5000,*c=(const volatile u8*)0x5400;int lin=video_u32(c)==0x41534556u&&video_u16(c+4)>=0x300;if((!lin||!video_format_read(&video,i,1))&&!video_format_read(&video,i,0))return 0;video_scale=video.width<=800?1:2;W=video.width/video_scale;H=video.height/video_scale;if(video.width%(16*video_scale)||video.height%video_scale||W>FRAME_W||H>FRAME_H||W<512||H<360)return 0;if(video.size[0]!=8||video.size[1]!=8||video.size[2]!=8||((video.pos[0]|video.pos[1]|video.pos[2])&7))hd_supported=0;video_ready=1;return 1;}
 #endif
 /* Only soften a corner if the two adjacent pixels agree and the
  * opposite edges disagree. Preserve flat fills and horizontal rules. */
-static int smooth_edges=1;
+
 static u8 dirty_span[FRAME_H][FRAME_W/TILE];
 static u8 edge_sample(int x,int y,int dx,int dy){
  int off=y*W+x;u8 e=frame[off];
@@ -54,7 +54,11 @@ static void flush_frame(void){
   }
  }
  for(int y=0;y<H;y++)for(int x=0;x<W;x+=TILE){
-  if(!dirty_span[y][x/TILE])continue;
+  if(!x)type_line(y);
+  u32 h=0;
+  for(int i=x*4;i<(x+TILE)*4;i++)h=(h^inkline[i])*16777619u;
+  if(!dirty_span[y][x/TILE]&&h==type_hash[y][x/TILE])continue;
+  type_hash[y][x/TILE]=h;
   dirty_span[y][x/TILE]=0;int off=y*W+x;
   last_pixels+=TILE*video_scale*video_scale;
   for(int i=0;i<TILE;i++)shadow[off+i]=frame[off+i];
@@ -67,6 +71,8 @@ static void flush_frame(void){
     if(video_scale==2&&smooth_edges&&blend){
      u8 sample=edge_sample(x+i,y,k?1:-1,j?1:-1);
      if(sample!=frame[off+i])c=mix_rgb(base,colors[sample]);
+     u16 ink=inkline[4*(x+i)+2*j+k];
+     if(ink)c=hd_mix(c,colors[ink>>8],ink&255);
     }
     volatile u8 *dst=p+j*pitch+(i*video_scale+k)*bytes;
     if(bytes==4)*(volatile u32*)dst=c;

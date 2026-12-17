@@ -42,7 +42,7 @@ static int ac_play(u32 samples){if(!samples||samples>AUDIO_FRAMES*2||samples&1||
  u32 offset=0,count=0;while(offset<samples){u32 take=samples-offset;if(take>32768)take=32768;ac_bdl[count++]=(struct ac_desc){(u32)(pcm_samples+offset),take,0};offset+=take;}__asm__ volatile("":::"memory");outw(ac_bus+0x16,0x1c);outl(ac_bus+0x10,(u32)ac_bdl);outb(ac_bus+0x15,count-1);outb(ac_bus+0x1b,1);ac_playing=1;ac_deadline=ticks+600;return 1;}
 static void ac_poll(void){if(ac_playing&&((inw(ac_bus+0x16)&(1|16))||(int)(ticks-ac_deadline)>=0))ac_stop();}
 static void hardware_list(void){if(net_job){puts("Wait for browser request to finish.\n");return;}unsigned n=0;hw_walk(hw_print,&n);}
-static void usb_list(void){if(net_job){puts("Wait for browser request to finish.\n");return;}unsigned n=0;hw_walk(hw_usb_print,&n);if(!n)puts("No PCI USB controller detected.\n");puts("Discovery only; no USB device driver yet.\n");}
+static void usb_list(void){if(net_job){puts("Wait for browser request to finish.\n");return;}unsigned n=0;hw_walk(hw_usb_print,&n);if(!n)puts("No PCI USB controller detected.\n");puts("Try usbmount for UHCI FAT storage.\n");}
 static void audio_test(void){if(net_job){puts("Wait for browser request to finish.\n");return;}ac_stop();for(unsigned i=0;i<24000;i++){int v=(int)(i%109);u16 s=(u16)((v<54?v:108-v)*220-5940);pcm_samples[i*2]=pcm_samples[i*2+1]=s;}puts(ac_play(48000)?"AC97 PCM tone started (48 kHz stereo).\n":"AC97 unavailable. Select Intel AC97 in VM.\n");}
 static void audio_file(const char*name){static u8 wav[AUDIO_FRAMES*4+4096];struct fat_entry e;struct wav_info v;if(net_job){puts("Wait for browser request to finish.\n");return;}if(!fat_lookup(&fatvol,name,&e)||!fat_readfile(&fatvol,&e,wav,sizeof wav)||!wav_info_parse(wav,e.size,&v)){puts("Need 8/16-bit PCM WAV, 8-48 kHz, mono/stereo, <=4 sec.\n");return;}ac_stop();puts(ac_play(pcm_resample(&v))?"AC97 WAV playback started.\n":"AC97 unavailable.\n");}
 #else
@@ -52,3 +52,4 @@ static void audio_test(void){puts("Requires AC97 hardware.\n");}
 static void audio_file(const char*s){(void)s;audio_test();}
 static void ac_poll(void){} static void ac_stop(void){}
 #endif
+

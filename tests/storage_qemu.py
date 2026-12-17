@@ -9,7 +9,11 @@ def boot(image, disk, import_disk, bus, second, folder):
     qmp = str(folder/'storage.sock')
     if os.path.exists(qmp):
         os.unlink(qmp)
-    if bus == 'ahci':
+    if bus == 'usb':
+        drives = ['-device','piix3-usb-uhci,id=uhci',
+                  '-drive',f'if=none,file={import_disk},format=raw,id=stick,readonly=on',
+                  '-device','usb-storage,drive=stick,bus=uhci.0']
+    elif bus == 'ahci':
         drives = ['-device', 'ich9-ahci,id=sata',
                   '-drive', f'file={disk},format=raw,if=none,id=store',
                   '-device', 'ide-hd,bus=sata.0,drive=store',
@@ -62,6 +66,13 @@ def boot(image, disk, import_disk, bus, second, folder):
         def key(name):
             qmp_call('human-monitor-command',{'command-line':f'sendkey {name} 100'});time.sleep(.25)
         key('f1')
+        if bus == 'usb':
+            command('usbinfo',b'UHCI')
+            command('usbmount',b'USB FAT32 mounted read-only')
+            command('fatls',b'WELCOME.TXT')
+            command('fatcat WELCOME.TXT',b'This text was read from a real FAT32 volume')
+            assert b'TAJ_KERNEL_FAULT' not in transcript
+            return
         command('storage',expected)
         command('disks',b'TajData')
         command(f'fatmount {drive_id}',b'FAT32 mounted')
@@ -70,11 +81,11 @@ def boot(image, disk, import_disk, bus, second, folder):
             command('files',rb'Document1\.txt  11 bytes')
             command('read',b'Cold reboot note')
             command('wallpaper',rb'\* Stars')
-            command('theme',rb'\* Ocean')
+            command('theme',rb'\* Light')
         else:
             command('write Cold reboot note',b'Note edited')
             command('wallpaper Stars',b'Wallpaper changed')
-            command('theme Ocean',b'Theme changed')
+            command('theme Light',b'Theme changed')
             command('settings save',b'Notes and settings saved to disk')
             command('open TajWrite',b'Opening TajWrite')
             # Test the same editor key handler via paced serial input, avoiding
@@ -101,11 +112,15 @@ def boot(image, disk, import_disk, bus, second, folder):
         except subprocess.TimeoutExpired:proc.kill();proc.communicate()
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('--bus',choices=['ide','ahci'],required=True);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('image',type=Path);p.add_argument('--bus',choices=['ide','ahci','usb'],required=True);a=p.parse_args()
     with tempfile.TemporaryDirectory(prefix='taj-storage-') as temp:
         folder=Path(temp);disk=folder/'TajData.img';import_disk=folder/'TajImport.img'
         subprocess.check_call(['python3',str(ROOT/'make_data_disk.py'),str(disk)])
         subprocess.check_call(['python3',str(ROOT/'make_fat_disk.py'),str(import_disk)])
+        if a.bus == 'usb':
+            boot(a.image.resolve(),disk,import_disk,a.bus,False,folder)
+            print("PASS: UHCI read-only USB FAT32 directory and file contents")
+            return
         for second in (False,True):boot(a.image.resolve(),disk,import_disk,a.bus,second,folder)
         import sys
         sys.path.insert(0,str(ROOT));from export_files import records

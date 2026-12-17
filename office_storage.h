@@ -56,7 +56,7 @@ static int fs_record_read(int slot,int bank,struct taj_file*f,u32*gen){
  u32 g=fs_le32(meta+4);if(!g)return 0;
  for(int j=0;j<8;j++)if(!sector_io(lba+j,(u8*)f+j*512,0)){fs_fault=1;return 0;}
  if(fs_le32(meta+8)!=fs_hash_bytes(f,sizeof *f))return 0;
- if(slot==FS_PREF_SLOT){if(f->magic!=FS_MAGIC||f->kind!=3||f->size!=132||f->checksum!=fs_hash(f))return 0;}
+ if(slot==FS_PREF_SLOT){if(f->magic!=FS_MAGIC||f->kind!=3||(f->size!=132&&f->size!=136)||f->checksum!=fs_hash(f))return 0;}
  else if(f->magic){if(!fs_valid(f))return 0;}else{const u8*p=(const u8*)f;for(unsigned i=0;i<sizeof *f;i++)if(p[i])return 0;}
  *gen=g;return 1;
 }
@@ -103,7 +103,7 @@ static int fs_commit(int slot){
 }
 static int fs_save_preferences(const u8*data){
  if(!disk_ready)return 1;if(fs_version!=2)return 0;
- struct taj_file*f=&fs_candidate;fs_zero(f,sizeof *f);f->magic=FS_MAGIC;f->kind=3;f->size=132;fs_copy(f->data,data,132);f->checksum=fs_hash(f);
+ struct taj_file*f=&fs_candidate;fs_zero(f,sizeof *f);f->magic=FS_MAGIC;f->kind=3;f->size=136;fs_copy(f->data,data,136);f->checksum=fs_hash(f);
  int r=fs_commit_record(FS_PREF_SLOT,f);if(r)fs_copy(&fs_preferences,f,sizeof *f);return r;
 }
 static int fs_finish(int slot){int r=fs_commit(slot);if(!r)fs_copy(&files[slot],&fs_backup,sizeof fs_backup);return r;}

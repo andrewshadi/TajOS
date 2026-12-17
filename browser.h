@@ -51,7 +51,8 @@ static void page_char(char c){if(br_row>=BL)return;if(c=='\n'){if(!br_col)row_jo
 static void page_text(const char*s){while(*s)page_char(*s++);}
 static void set_address(const char*s){copy(address,s);addrlen=nlen(address);}
 static void add_link(const char *url){if(linkcount>=LINKS||!*url||br_row>=BL-3)return;for(int i=0;i<linkcount;i++)if(eq(links[i],url))return;page_char('\n');linkrow[linkcount]=br_row;copy(links[linkcount++],url);page_text("> ");page_text(url);page_char('\n');}
-static void browser_home(void){set_address("taj://home");editing=bridged=0;page_clear();html_style=1;page_text("TajWeb\n");html_style=0;page_text("Enter a web address to start browsing.\n\nBookmarks\n");add_link("https://www.google.com/");add_link("https://en.wikipedia.org/");add_link("https://github.com/");}
+#include "web_nav.h"
+static void browser_home(void){web_home_page();}
 static int lower(int c){return c>='A'&&c<='Z'?c+32:c;}
 static int tagmatch(const char*s,const char*t){while(*t)if(lower((unsigned char)*s++)!=*t++)return 0;return *s==0||*s==' '||*s=='\t'||*s=='/'||*s=='>'||*s=='\r'||*s=='\n';}
 /* Bounded attribute scanner. Unsupported CSS is ignored. */
@@ -92,7 +93,7 @@ static int resolve_url(const char*base,const char *href,char*out,unsigned cap){
 static int resolve_link(const char *href,char out[128]){return resolve_url(address,href,out,128);}
 static void collect_links(const char *s){int added=0;while(*s&&linkcount<LINKS){if(*s++!='<'||!tagmatch(s,"a"))continue;const char *p=s+1;while(*p&&*p!='>'){while(*p==' '||*p=='\t'||*p=='\r'||*p=='\n')p++;if(!*p||*p=='>')break;const char *name=p;while(*p&&*p!='>'&&*p!='='&&*p!=' '&&*p!='\t'&&*p!='\r'&&*p!='\n')p++;int len=p-name;while(*p==' '||*p=='\t')p++;if(*p!='='){if(p==name)p++;continue;}p++;while(*p==' '||*p=='\t')p++;char quote=(*p=='\''||*p=='"')?*p++:0;const char *v=p;while(*p&&(quote?*p!=quote:*p!='>'&&*p!=' '&&*p!='\t'&&*p!='\r'&&*p!='\n'))p++;int vn=p-v;if(quote&&*p)p++;if(len==4&&lower(name[0])=='h'&&lower(name[1])=='r'&&lower(name[2])=='e'&&lower(name[3])=='f'&&vn>0&&vn<128){char href[128],url[128];for(int i=0;i<vn;i++)href[i]=v[i];href[vn]=0;if(resolve_link(href,url)){if(!added){page_char('\n');page_text("PAGE LINKS\n");added=1;}add_link(url);}break;}}}}
 /* NetSurf project's upstream Hubbub tokenizer, connected to TajOS's existing layout. */
-struct ns_render {int hidden,space,n;char urls[LINKS][128];};
+struct ns_render {int hidden,space,anchor;};
 static int ns_eq(const unsigned char*s,unsigned n,const char*t){if(n!=nlen(t))return 0;for(unsigned i=0;i<n;i++)if(s[i]!=(unsigned char)t[i])return 0;return 1;}
 static void ns_attr(const struct taj_ns_attr*a,unsigned n,const char*k,char*out,unsigned cap){out[0]=0;for(unsigned i=0;i<n;i++)if(ns_eq(a[i].name,a[i].name_len,k)&&a[i].value_len<cap){ncopy(out,a[i].value,a[i].value_len);out[a[i].value_len]=0;return;}}
 #include "css_basic.h"
@@ -104,10 +105,21 @@ static void ns_render_token(void*pw,int type,const unsigned char*s,unsigned n,co
  if(!closing&&TAG("img")){char src[IMAGE_URL_CAP],alt[80];ns_attr(a,an,"data-src",src,sizeof src);if(!*src)ns_attr(a,an,"src",src,sizeof src);ns_attr(a,an,"alt",alt,sizeof alt);image_values(src,alt);r->space=0;return;}
  if(!closing&&TAG("hr")){page_break();if(br_row<BL){rowstyle[br_row++]=5;br_col=0;}r->space=0;return;}
  if(TAG("p")||TAG("br")||TAG("div")||TAG("li")||TAG("h1")||TAG("h2")||TAG("h3")||TAG("tr")||TAG("section")||TAG("header")||TAG("footer")){page_break();r->space=0;if(closing)html_style=html_bg=html_fg=0;else{html_style=TAG("h1")?1:TAG("h2")||TAG("h3")?2:0;css_apply(s,n,a,an);}if(TAG("li")&&!closing)page_text("- ");}
- if(!closing&&TAG("a")&&r->n<LINKS){char href[128],url[128];ns_attr(a,an,"href",href,sizeof href);if(resolve_link(href,url))copy(r->urls[r->n++],url);}
+ if(TAG("a")){
+  if(closing&&r->anchor){
+   if(!br_col&&br_row==linkrow[linkcount-1])page_text(links[linkcount-1]);
+   page_break();r->anchor=r->space=0;
+  }else if(!closing&&linkcount<LINKS&&br_row<BL-3){
+   char href[128],url[128];ns_attr(a,an,"href",href,sizeof href);
+   if(resolve_link(href,url)){
+    page_break();html_style=html_bg=html_fg=0;r->space=0;
+    linkrow[linkcount]=br_row;copy(links[linkcount++],url);r->anchor=1;
+   }
+  }
+ }
  #undef TAG
 }
-static int ns_render_html(const char*body){struct ns_render r={0};unsigned n=nlen(body);css_count=css_collecting=css_overflow=css_len=0;if(!taj_ns_parse((const unsigned char*)body,n,css_collect,0))return 0;if(!taj_ns_parse((const unsigned char*)body,n,ns_render_token,&r))return 0;page_break();html_style=html_bg=html_fg=0;if(r.n){page_text("PAGE LINKS\n");for(int i=0;i<r.n;i++)add_link(r.urls[i]);}return 1;}
+static int ns_render_html(const char*body){struct ns_render r={0};unsigned n=nlen(body);css_count=css_collecting=css_overflow=css_len=0;if(!taj_ns_parse((const unsigned char*)body,n,css_collect,0))return 0;if(!taj_ns_parse((const unsigned char*)body,n,ns_render_token,&r))return 0;page_break();html_style=html_bg=html_fg=0;return 1;}
 static void browser_response(const char*s){ns_used=0;page_clear();const char*p=s;while(*p&&*p!='\r'&&*p!='\n')page_char(*p++);page_char('\n');while(*p&&!starts(p,"\r\n\r\n")&&!starts(p,"\n\n"))p++;if(!*p){page_text("Incomplete HTTP response.");return;}const char*body=p+(*p=='\r'?4:2);int html=0;for(const char*q=s;q<p;q++){if(starts(q,"text/html")||starts(q,"Text/html")){html=1;break;}}const char*q=body;while(*q==' '||*q=='\r'||*q=='\n'||*q=='\t')q++;if(*q=='<')html=1;if(html){ns_used=ns_render_html(body);if(!ns_used){page_clear();for(const char*t=s;*t&&*t!='\r'&&*t!='\n';t++)page_char(*t);page_break();html_text(body);page_break();html_style=0;collect_links(body);}}else while(*body)page_char(*body++);}
 /* Single outstanding request, results published only after the network thread finishes. */
 static volatile int net_job; /* 0 idle, 1 queued/running, 2 success, 3 failed */
@@ -128,7 +140,11 @@ static int browser_poll(void){int state=net_job;if(state<2)return 0;__asm__ vola
  if(image_job>=0){int i=image_job;image_job=-1;char next[IMAGE_URL_CAP];if(state==2&&redirect_from(http_data,native_images[i].url,next,sizeof next)){if(native_images[i].redirects++<5&&(!starts(native_images[i].url,"https://")||starts(next,"https://"))){ncopy(native_images[i].url,next,nlen(next)+1);native_images[i].state=0;}else native_images[i].state=2;queue_image();return 1;}int b=response_body(http_data,http_size);native_images[i].state=state==2&&b>=0&&image_decode((u8*)http_data+b,http_size-b,native_images[i].pixels,&native_images[i].w,&native_images[i].h)?3:2;queue_image();return 1;}
  if(state==2){char next[128];if(!bridged&&redirect_url(http_data,next)){if(starts(address,"https://")&&!starts(next,"https://")){page_clear();page_text("Refused HTTPS to HTTP downgrade.");redirect_count=0;return 1;}if(++redirect_count>5){page_clear();page_text("Too many redirects.\n");redirect_count=0;return 1;}set_address(next);browser_go();return 1;}redirect_count=0;if(bridged&&starts(job_path,"/view/")&&visual_response(http_data,http_size)){view_active=1;serial_line("TAJ_VISUAL_RESPONSE");}else{if(!browser_direct_image(http_data,http_size)){browser_response(http_data);queue_image();}serial_line("TAJ_HTTP_RESPONSE");}}else{redirect_count=0;serial_line("TAJ_HTTP_ERROR");page_clear();page_text("Connection failed.\n");page_text(net_error?net_error:"Unknown network error.");if(bridged)page_text("\nStart the host helper: python3 web_bridge.py\nThen reload. Use QEMU NAT.");}return 1;}
 static void native_demo(void){const char*html="HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n<h1 style='background-color:#036;color:white'>TajWeb graphics test</h1><p>Offline self-test - not a live website.</p><img src='http://test.invalid/image.png'><h2>Native PNG and inline CSS</h2><p>Drawn by TajOS. No helper or internet needed.</p>";browser_response(html);if(image_count==1)native_images[0].state=png_decode(native_demo_png,sizeof native_demo_png,native_images[0].pixels,&native_images[0].w,&native_images[0].h)?3:2;}
-static void browser_go(void){if(net_job)return;editing=0;bridged=0;if(eq(address,"taj://demo")){native_demo();return;}if(eq(address,"taj://images")){page_clear();page_text("TajWeb JPEG self-test (offline)\n");image_count=1;native_images[0].row=br_row;for(int j=0;j<IMAGE_ROWS;j++)rowstyle[br_row+j]=4;br_row+=IMAGE_ROWS;native_images[0].state=image_decode(jpeg_demo,sizeof jpeg_demo,native_images[0].pixels,&native_images[0].w,&native_images[0].h)?3:2;page_text("Native TJpgDec baseline JPEG.\n");return;}if(eq(address,"taj://home")){browser_home();return;}if(eq(address,"taj://host")){host_mode=1;browser_home();return;}if(eq(address,"taj://native")){host_mode=0;browser_home();return;}if(!starts(address,"http://")&&!starts(address,"taj://")&&!starts(address,"https://")&&addrlen<=119){char url[128]="https://";unsigned prefix=8;for(int i=0;i<=addrlen;i++)url[prefix+i]=address[i];set_address(url);}job_tls=0;if(starts(address,"https://")&&host_mode){char check[128]="http://";copy(check+7,address+8);if(!url_parse(check,job_host,job_path,&job_port)){page_clear();page_text("Invalid HTTPS address.");return;}copy(job_host,"10.0.2.2");copy(job_path,visual_preferred?"/view/open/":"/fetch/");int n=nlen(job_path);for(int i=0;address[i]&&address[i]!='#';i++)job_path[n++]=address[i];job_path[n]=0;job_port=8765;bridged=1;}else if(!parse_web_url(address,job_host,job_path,&job_port,&job_tls)){page_clear();page_text("Invalid address. Try https://example.com/.");return;}page_clear();page_text(bridged?"Connecting via host HTTPS helper...\nVisual pages may take several seconds.":"Connecting...");__asm__ volatile("":::"memory");net_job=1;runnable_mask|=2u;}
+static void browser_go(void){if(net_job)return;
+ editing=bridged=finding=0;find_pos=-1;
+ if(!web_normalize()){page_clear();page_text("Address or search too long. Shorten it and try again.");return;}
+ if(!eq(address,"taj://host")&&!eq(address,"taj://native"))web_record();
+ if(eq(address,"taj://demo")){native_demo();return;}if(eq(address,"taj://images")){page_clear();page_text("TajWeb JPEG self-test (offline)\n");image_count=1;native_images[0].row=br_row;for(int j=0;j<IMAGE_ROWS;j++)rowstyle[br_row+j]=4;br_row+=IMAGE_ROWS;native_images[0].state=image_decode(jpeg_demo,sizeof jpeg_demo,native_images[0].pixels,&native_images[0].w,&native_images[0].h)?3:2;page_text("Native TJpgDec baseline JPEG.\n");return;}if(eq(address,"taj://home")){browser_home();return;}if(eq(address,"taj://host")){host_mode=1;browser_home();return;}if(eq(address,"taj://native")){host_mode=0;browser_home();return;}job_tls=0;if(starts(address,"https://")&&host_mode){char check[128]="http://";copy(check+7,address+8);if(!url_parse(check,job_host,job_path,&job_port)){page_clear();page_text("Invalid HTTPS address.");return;}copy(job_host,"10.0.2.2");copy(job_path,visual_preferred?"/view/open/":"/fetch/");int n=nlen(job_path);for(int i=0;address[i]&&address[i]!='#';i++)job_path[n++]=address[i];job_path[n]=0;job_port=8765;bridged=1;}else if(!parse_web_url(address,job_host,job_path,&job_port,&job_tls)){page_clear();page_text("Invalid address. Try https://example.com/.");return;}page_clear();page_text(bridged?"Connecting via host HTTPS helper...\nVisual pages may take several seconds.":"Connecting...");__asm__ volatile("":::"memory");net_job=1;runnable_mask|=2u;}
 /* Viewport layout is independent of the original parser's 65-column rows.
  * Recombine soft wraps, keep paragraph breaks, and preserve link hit targets. */
 #define VIEW_COLS 156
@@ -149,10 +165,42 @@ static void browser_scroll(int w,int h,int step){browser_layout(w);br_scroll+=st
 static void visual_job(const char*path){if(net_job)return;copy(job_host,"10.0.2.2");copy(job_path,path);job_port=8765;job_tls=0;bridged=1;__asm__ volatile("":::"memory");net_job=1;runnable_mask|=2u;}
 static void visual_scroll(int down){if(view_active){visual_job(down?"/view/down":"/view/up");}}
 static void visual_num(char *p,int *n,int v){char rev[6];int j=0;do{rev[j++]='0'+v%10;v/=10;}while(v);while(j)p[(*n)++]=rev[--j];p[*n]=0;}
-static void browser_heading(int x,int y,const char*s,u8 color,int max){for(int k=0;s[k]&&k<max;k++){unsigned c=(unsigned char)s[k];if(c<32||c>126)continue;for(int j=0;j<10;j++)for(int i=0;i<6;i++)if(font[c-32][j]&(32>>i))rect(x+k*12+i*2,y+j*2,2,2,color);}}
-static void browser_draw(int x,int y,int w,int h){button(x+7,y+22,28,"<");button(x+39,y+22,39,"Home");box(x+82,y+22,w-126,15,19,editing?10:5);const char*s=address;int n=nlen(s),cap=(w-138)/6;if(n>cap)s+=n-cap;text(x+86,y+25,s,7);button(x+w-40,y+22,33,"Go");box(x+7,y+43,w-14,h-68,7,5);rect(x+8,y+44,w-16,12,3);text(x+12,y+45,net_job?"Loading...":view_active?"Web page":bridged?"Host connection":starts(address,"taj://")?"Home":"Web page",7);
+static void browser_heading(int x,int y,const char*s,u8 color,int max){for(int k=0;s[k]&&k<max;k++){unsigned c=(unsigned char)s[k];if(c<32||c>126)continue;glyph_large(x+k*12,y,c,color,2);}}
+#include "web_tools.h"
+static void browser_draw(int x,int y,int w,int h){
+ button(x+7,y+22,23,"<");button(x+33,y+22,23,">");button(x+59,y+22,39,"Home");
+ box(x+102,y+22,w-146,15,UI_FIELD,editing?10:5);
+ const char*s=address;int n=nlen(s),cap=(w-158)/6;if(n>cap)s+=n-cap;
+ text(x+106,y+25,s,UI_TEXT);if(editing)rect(x+106+nlen(s)*6,y+25,1,10,ICE);
+ button(x+w-40,y+22,33,"Go");box(x+7,y+41,w-14,h-66,7,5);
+ web_tabs_draw(x,y,w);
  if(view_active){int ox,oy,dw,dh;view_geometry(w,h,&ox,&oy,&dw,&dh);for(int j=0;j<dh;j++){int sy=j*VH/dh;for(int i=0;i<dw;i++)pixel(x+ox+i,y+oy+j,view_pixels[sy*VW+i*VW/dw]);}}
- else {browser_layout(w);browser_clamp(h);for(int j=0;j<browser_rows(h);j++){int n=j+br_scroll;if(n>=web_count)break;struct web_line*v=&web_lines[n];int r=v->source,py=y+58+j*10;if(rowstyle[r]==3)continue;if(v->image>=0){int k=v->image;rect(x+10,py,w-20,10,235);if(native_images[k].state==3&&v->iw>0&&v->ih>0){for(int a=0;a<10;a++){int sy=v->strip*10+a-4;if(sy>=0&&sy<v->ih)for(int b=0;b<v->iw;b++)pixel(x+14+b,py+a,native_images[k].pixels[(sy*native_images[k].h/v->ih)*IMG_W+b*native_images[k].w/v->iw]);}}else if(v->strip==1)text(x+14,py,native_images[k].state==2?"Image unavailable / unsupported":"Loading image...",20);continue;}if(rowstyle[r]==5){rect(x+14,py+4,w-28,1,5);continue;}if(rowstyle[r]==1&&j+1<browser_rows(h)){rect(x+10,py,w-20,20,row_bg[r]?row_bg[r]:2);browser_heading(x+14,py,v->txt,row_fg[r]?row_fg[r]:7,(w-28)/12);}else if(rowstyle[r]==2){rect(x+10,py,w-20,10,row_bg[r]?row_bg[r]:2);text(x+14,py,v->txt,row_fg[r]?row_fg[r]:7);}else{if(row_bg[r])rect(x+10,py,w-20,10,row_bg[r]);text(x+12,py,v->txt,v->link>=0?9:row_fg[r]?row_fg[r]:19);if(v->link>=0)rect(x+12,py+9,(int)nlen(v->txt)*6,1,9);}}}
- button(x+7,y+h-20,30,"Up");button(x+41,y+h-20,36,"Down");button(x+81,y+h-20,58,"Reload");button(x+143,y+h-20,48,bridged?(visual_preferred?"Text":"Visual"):"Links");text(x+200,y+h-17,view_active||bridged?"Host connection":starts(address,"https://")?"HTTPS":starts(address,"http://")?"Not secure":"",6);}
-static void browser_key(char c,int w,int h){if(c==1||c==2||c==5||c==6){if(view_active)visual_scroll(c==2||c==6);else{int step=(c==5||c==6)?browser_rows(h):1;browser_scroll(w,h,(c==2||c==6)?step:-step);}return;}if(net_job)return;if(c=='\n'){browser_go();return;}if(c=='\b'){if(!editing){copy(previous,address);editing=1;}if(addrlen)address[--addrlen]=0;return;}if(c>=32&&c<=126){if(!editing){copy(previous,address);addrlen=0;address[0]=0;editing=1;}if(addrlen<127){address[addrlen++]=c;address[addrlen]=0;}}}
-static void browser_click(int x,int y,int w,int h,int a,int b){if(net_job)return;a-=x;b-=y;if(b>=22&&b<37){if(a>=7&&a<35){if(previous[0]){char t[128];copy(t,address);set_address(previous);copy(previous,t);browser_go();}}else if(a>=39&&a<78){copy(previous,address);browser_home();}else if(a>=82&&a<w-44){if(!editing){copy(previous,address);editing=1;addrlen=0;address[0]=0;}}else if(a>=w-40&&a<w-7)browser_go();}if(b>=h-20&&b<h-5){if(a>=7&&a<37){if(view_active)visual_scroll(0);else browser_scroll(w,h,-1);}if(a>=41&&a<77){if(view_active)visual_scroll(1);else browser_scroll(w,h,1);}if(a>=81&&a<139)browser_go();if(a>=143&&a<191){if(bridged){visual_preferred=!visual_preferred;browser_go();}else if(linkcount){browser_layout(w);for(int i=0;i<web_count;i++)if(web_lines[i].link==0){br_scroll=i;break;}browser_clamp(h);}}}if(view_active){int ox,oy,dw,dh;view_geometry(w,h,&ox,&oy,&dw,&dh);if(a>=ox&&a<ox+dw&&b>=oy&&b<oy+dh){char path[40]="/view/click/";int n=nlen(path);visual_num(path,&n,(a-ox)*VW/dw);path[n++]='/';visual_num(path,&n,(b-oy)*VH/dh);visual_job(path);}return;}if(b>=58&&b<58+browser_rows(h)*10){browser_layout(w);browser_clamp(h);int r=br_scroll+(b-58)/10;if(r<web_count&&web_lines[r].link>=0){char target[128];copy(target,links[web_lines[r].link]);copy(previous,address);set_address(target);browser_go();}}}
+ else {browser_layout(w);browser_clamp(h);for(int j=0;j<browser_rows(h);j++){int n=j+br_scroll;if(n>=web_count)break;struct web_line*v=&web_lines[n];int r=v->source,py=y+58+j*10;if(rowstyle[r]==3)continue;if(v->image>=0){int k=v->image;rect(x+10,py,w-20,10,235);if(native_images[k].state==3&&v->iw>0&&v->ih>0){for(int a=0;a<10;a++){int sy=v->strip*10+a-4;if(sy>=0&&sy<v->ih)for(int b=0;b<v->iw;b++)pixel(x+14+b,py+a,native_images[k].pixels[(sy*native_images[k].h/v->ih)*IMG_W+b*native_images[k].w/v->iw]);}}else if(v->strip==1)text(x+14,py,native_images[k].state==2?"Image unavailable / unsupported":"Loading image...",20);continue;}if(rowstyle[r]==5){rect(x+14,py+4,w-28,1,5);continue;}if(rowstyle[r]==1&&j+1<browser_rows(h)){rect(x+10,py,w-20,20,row_bg[r]?row_bg[r]:2);browser_heading(x+14,py,v->txt,row_fg[r]?row_fg[r]:UI_TEXT,(w-28)/12);}else if(rowstyle[r]==2){rect(x+10,py,w-20,10,row_bg[r]?row_bg[r]:2);text(x+14,py,v->txt,row_fg[r]?row_fg[r]:UI_TEXT);}else{if(finding&&find_pos==n)rect(x+10,py,w-20,10,SUN);else if(row_bg[r])rect(x+10,py,w-20,10,row_bg[r]);text(x+12,py,v->txt,v->link>=0?COBALT:row_fg[r]?row_fg[r]:19);if(v->link>=0)rect(x+12,py+9,(int)nlen(v->txt)*6,1,COBALT);}}}
+ web_footer(x,y,w,h);}
+static void browser_key(char c,int w,int h){
+ if(!net_job){
+  if(c==12){finding=0;editing=1;set_address("");return;}
+  if(c==15){web_toggle_star();return;}
+  if(c==14&&!view_active){finding=!finding;find_text[0]=0;find_pos=-1;return;}
+  if(finding){
+   int n=nlen(find_text);
+   if(c=='\b'&&n)find_text[n-1]=0;
+   else if(c>=32&&c<=126&&n<31){find_text[n]=c;find_text[n+1]=0;}
+   if(c!='\n')find_pos=-1;
+   web_find_next(w,h);return;
+  }
+  if(!editing&&(c==3||c==4)){web_switch(tab_id,c==3?-1:1);return;}
+ }
+ if(c==1||c==2||c==5||c==6){if(view_active)visual_scroll(c==2||c==6);else{int step=(c==5||c==6)?browser_rows(h):1;browser_scroll(w,h,(c==2||c==6)?step:-step);}return;}if(net_job)return;if(c=='\n'){browser_go();return;}if(c=='\b'){if(!editing){copy(previous,address);editing=1;}if(addrlen)address[--addrlen]=0;return;}if(c>=32&&c<=126){if(!editing){copy(previous,address);addrlen=0;address[0]=0;editing=1;}if(addrlen<127){address[addrlen++]=c;address[addrlen]=0;}}}
+static void browser_click(int x,int y,int w,int h,int a,int b){if(net_job)return;a-=x;b-=y;if(b>=22&&b<37){
+ if(a>=7&&a<30)web_switch(tab_id,-1);
+ else if(a>=33&&a<56)web_switch(tab_id,1);
+ else if(a>=59&&a<98){set_address("taj://home");browser_go();}
+ else if(a>=102&&a<w-44)browser_key(12,w,h);
+ else if(a>=w-40&&a<w-7)browser_go();
+ return;}
+ if(b>=42&&b<56&&a>=8&&a<w-8){web_switch((a-8)/((w-16)/3),0);return;}
+ if(b>=h-20&&b<h-5&&finding){if(a>=w-52)finding=0;else if(a>=w-132)web_find_next(w,h);return;}
+ if(b>=h-20&&b<h-5&&a>=195&&a<295){browser_key(a<250?15:14,w,h);return;}
+ if(b>=h-20&&b<h-5){if(a>=7&&a<37){if(view_active)visual_scroll(0);else browser_scroll(w,h,-1);}if(a>=41&&a<77){if(view_active)visual_scroll(1);else browser_scroll(w,h,1);}if(a>=81&&a<139)browser_go();if(a>=143&&a<191){if(bridged){visual_preferred=!visual_preferred;browser_go();}else if(linkcount){browser_layout(w);for(int i=0;i<web_count;i++)if(web_lines[i].link==0){br_scroll=i;break;}browser_clamp(h);}}}if(view_active){int ox,oy,dw,dh;view_geometry(w,h,&ox,&oy,&dw,&dh);if(a>=ox&&a<ox+dw&&b>=oy&&b<oy+dh){char path[40]="/view/click/";int n=nlen(path);visual_num(path,&n,(a-ox)*VW/dw);path[n++]='/';visual_num(path,&n,(b-oy)*VH/dh);visual_job(path);}return;}if(b>=58&&b<58+browser_rows(h)*10){browser_layout(w);browser_clamp(h);int r=br_scroll+(b-58)/10;if(r<web_count&&web_lines[r].link>=0){char target[128];copy(target,links[web_lines[r].link]);copy(previous,address);set_address(target);browser_go();}}}
+
