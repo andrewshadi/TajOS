@@ -21,7 +21,15 @@ static int block_io(int drive,u32 lba,void*buf,int write){
 static u16 ata_port(int drive){return drive&2?0x170:0x1f0;}
 static void ata_delay(u16 p){for(int i=0;i<4;i++)inb(p+0x206);}
 static int ata_wait_port(u16 p,int drq,int errors){
- for(unsigned i=0;i<300000;i++){u8 s=inb(p+7);if(!s||s==255)return 0;if(!(s&128)){if(errors&&(s&33))return 0;if(!drq||(s&8))return 1;}}return 0;
+ /* Keep an instruction bound before PIT starts; with PIT running allow
+  * slow emulated/physical disk completions up to three seconds. A completed
+  * data command must have BSY and DRQ clear before issuing CACHE FLUSH. */
+ u32 start=ticks;
+ for(unsigned i=0;i<3000000;i++){
+  u8 s=inb(p+7);if(!s||s==255)return 0;
+  if(!(s&128)){if(errors&&(s&33))return 0;if(drq?(s&8):(!errors||!(s&8)))return 1;}
+  if(ticks-start>=300)return 0;
+ }return 0;
 }
 static u32 ata_identify_drive(int drive){
  u16 p=ata_port(drive);outb(p+6,0xa0|((drive&1)<<4));ata_delay(p);
@@ -42,7 +50,8 @@ static int block_io(int drive,u32 lba,void*buf,int write){
  outb(p+2,1);outb(p+3,lba);outb(p+4,lba>>8);outb(p+5,lba>>16);outb(p+7,write?0x30:0x20);ata_delay(p);
  if(!ata_wait_port(p,1,1))return 0;
  u8*b=buf;for(int i=0;i<512;i+=2){if(write)outw(p,(u16)b[i]|((u16)b[i+1]<<8));else{u16 w=inw(p);b[i]=w;b[i+1]=w>>8;}}
- if(!ata_wait_port(p,0,1))return 0;
- if(write){outb(p+7,0xe7);ata_delay(p);return ata_wait_port(p,0,1);}return 1;
+ ata_delay(p);
+ if(!ata_wait_port(p,0,1)){serial_line("TAJ_ATA_DATA_COMPLETION_FAILED");return 0;}
+ if(write){outb(p+7,0xe7);ata_delay(p);if(!ata_wait_port(p,0,1)){serial_line("TAJ_ATA_FLUSH_FAILED");return 0;}}return 1;
 }
 #endif

@@ -3,6 +3,7 @@
 - Save settings automatically on writable TajData v2, including themes, wallpapers, clock format and system options.
 - Clarify unavailable storage and save-failure messages; leave unsaved Notes edits untouched.
 - Provide a bootable VDI with an integrated TajData partition for fresh VirtualBox VMs.
+- Wait for ATA data readiness and cache-flush completion with a longer bounded timeout.
 - Require a cold-boot VDI persistence regression before release; retain the 1.44 MB floppy and separate ISO/data-disk path.
 
 # TajOS 1.3.1 Daybreak

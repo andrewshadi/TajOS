@@ -202,7 +202,9 @@ def main():
             command('soundoff', rb'PC speaker off')
             command('fatimport WELCOME.TXT', rb'taj> ')
             time.sleep(0.7)
+            start = len(transcript)
             qmp_call('human-monitor-command', {'command-line': 'sendkey ctrl-s 150'})
+            wait_for(rb'Saved to TajData disk', start, timeout=30)
             deadline = time.monotonic() + 5
             while b'This text was read from a real FAT32 volume.' not in disk.read_bytes():
                 if time.monotonic() >= deadline:
