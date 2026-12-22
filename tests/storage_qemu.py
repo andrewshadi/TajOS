@@ -85,13 +85,15 @@ def boot(image, disk, import_disk, bus, second, folder):
                 command('theme',rb'\* Light')
                 command('wallpaper',rb'\* Lagoon')
                 command('settings status',b'Smooth: Off')
-                command('read',b'Cold reboot note')
-                assert b'Unsaved edit' not in transcript
+                command('read',rb'\r\nCold reboot note edited\r\n')
                 command('files',rb'Document1\.txt  11 bytes')
             else:
-                command('write Cold reboot note',b'Note edited')
-                command('settings save',b'Notes and settings saved to disk')
-                command('write Unsaved edit',b'Note edited')
+                command('write Cold reboot note',b'Note saved to TajData')
+                command('open Notes',b'Opening Notes')
+                for ch in b' edited':
+                    proc.stdin.write(bytes([ch]));proc.stdin.flush();time.sleep(.12)
+                key('f1')
+                command('read',rb'\r\nCold reboot note edited\r\n')
                 key('f4')
                 time.sleep(1)
                 # Send the same Settings key events as real keyboard use.
@@ -121,10 +123,9 @@ def boot(image, disk, import_disk, bus, second, folder):
             command('wallpaper',rb'\* Stars')
             command('theme',rb'\* Light')
         else:
-            command('write Cold reboot note',b'Note edited')
+            command('write Cold reboot note',b'Note saved to TajData')
             command('wallpaper Stars',b'Wallpaper changed')
             command('theme Light',b'Theme changed')
-            command('settings save',b'Notes and settings saved to disk')
             command('open TajWrite',b'Opening TajWrite')
             # Test the same editor key handler via paced serial input, avoiding
             # dropped PS/2 key events on busy CI runners. PS/2 is tested separately.

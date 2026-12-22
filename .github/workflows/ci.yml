@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: 'Publish TajOS 1.3.2 after all checks pass'
+        description: 'Publish TajOS 1.4 after all checks pass'
         type: boolean
         required: false
         default: false
@@ -33,7 +33,7 @@ jobs:
       - name: Upload bootable image
         uses: actions/upload-artifact@v4
         with:
-          name: TajOS-1.3.2
+          name: TajOS-1.4
           path: |
             TajOS.img
             TajOS.iso
@@ -74,7 +74,7 @@ jobs:
           python3 tests/storage_qemu.py TajOS-VM.vdi --bus vdi
       - uses: actions/upload-artifact@v4
         with:
-          name: TajOS-VM-1.3.2
+          name: TajOS-VM-1.4
           path: TajOS-VM.vdi
   package-release:
     needs: [build-and-smoke, http-integration, storage-integration, vm-persistence]
@@ -83,35 +83,35 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: TajOS-1.3.2
+          name: TajOS-1.4
           path: images
       - uses: actions/download-artifact@v4
         with:
-          name: TajOS-VM-1.3.2
+          name: TajOS-VM-1.4
           path: vm-image
       - name: Package verified binaries and source
         run: |
           set -eu
           mkdir -p release bundle
-          cp vm-image/TajOS-VM.vdi release/TajOS-1.3.2-VM.vdi
-          cp images/TajOS.img release/TajOS-1.3.2.img
-          cp images/TajOS.iso release/TajOS-1.3.2.iso
-          cp images/TajOS-USB.img release/TajOS-1.3.2-USB.img
-          git archive --format=zip --prefix=TajOS-1.3.2/ HEAD > release/TajOS-1.3.2-Source.zip
+          cp vm-image/TajOS-VM.vdi release/TajOS-1.4-VM.vdi
+          cp images/TajOS.img release/TajOS-1.4.img
+          cp images/TajOS.iso release/TajOS-1.4.iso
+          cp images/TajOS-USB.img release/TajOS-1.4-USB.img
+          git archive --format=zip --prefix=TajOS-1.4/ HEAD > release/TajOS-1.4-Source.zip
           git archive HEAD | tar -x -C bundle
           cp images/*.img images/*.iso bundle/
           python3 make_data_disk.py bundle/TajData.img
           python3 make_data_disk.py --partition bundle/TajPartition.img
           python3 make_fat_disk.py bundle/TajImport.img
-          cp bundle/TajData.img release/TajOS-1.3.2-Data.img
-          (cd bundle && zip -qr ../release/TajOS-1.3.2.zip .)
-          (cd release && sha256sum *.img *.iso *.zip *.vdi > TajOS-1.3.2-Checksums.txt)
+          cp bundle/TajData.img release/TajOS-1.4-Data.img
+          (cd bundle && zip -qr ../release/TajOS-1.4.zip .)
+          (cd release && sha256sum *.img *.iso *.zip *.vdi > TajOS-1.4-Checksums.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: TajOS-1.3.2-release
+          name: TajOS-1.4-release
           path: release/
   publish-release:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && github.event.head_commit.message == 'Release TajOS 1.3.2 persistent settings'))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && github.event.head_commit.message == 'Release TajOS 1.4'))
     needs: package-release
     runs-on: ubuntu-latest
     permissions:
@@ -120,17 +120,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: TajOS-1.3.2-release
+          name: TajOS-1.4-release
           path: release
       - name: Publish new release without overwriting existing releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          (cd release && sha256sum -c TajOS-1.3.2-Checksums.txt)
-          if gh release view v1.3.2 >/dev/null 2>&1; then
-            echo 'TajOS 1.3.2 already exists; refusing to overwrite'
+          (cd release && sha256sum -c TajOS-1.4-Checksums.txt)
+          if gh release view v1.4 >/dev/null 2>&1; then
+            echo 'TajOS 1.4 already exists; refusing to overwrite'
             exit 1
           fi
-          gh release create v1.3.2 release/* --target "$GITHUB_SHA" --title "TajOS 1.3.2 - Persistent Settings" --notes-file RELEASE-1.3.2.md --latest
+          gh release create v1.4 release/* --target "$GITHUB_SHA" --title "TajOS 1.4" --notes-file RELEASE-1.4.md --latest
 

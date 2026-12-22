@@ -1,4 +1,4 @@
-# TajOS 1.3.2 - Persistent Settings
+# TajOS 1.4
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -13,6 +13,11 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 ![Beacon](screenshots/1.3.1-day-beacon.png)
 
 *Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
+
+## New in 1.4
+
+- Notes and the shell's `write` and `rm note.txt` commands save automatically when TajData is writable. Existing notes can be opened from the earlier standalone TajData v1 disk and from TajData v2.
+- The bootable **TajOS-1.4-VM.vdi** includes a prepared TajData v2 partition for VirtualBox. TajWrite and TajSheets save with Ctrl+S.
 
 ## New in 1.3.2
 
@@ -74,11 +79,11 @@ No native UEFI, NVMe, Wi-Fi, xHCI or full USB device stack. AHCI support is limi
 
 For upgrades, extract into a new folder and keep a backup of your existing `TajData.img`.
 
-Download **TajOS-1.3.2.zip** or **TajOS-1.3.2.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. Boot in a disposable VM. QEMU users can run `sh run.sh` in the extracted directory. The ISO alone boots without a disk, in RAM-only mode.
+Download **TajOS-1.4.zip** or **TajOS-1.4.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. QEMU users can run `sh run.sh` in the extracted directory. An ISO-only boot keeps saves in RAM until a TajData disk is attached.
 
 ### VirtualBox with persistent storage
 
-For a fresh VM, download **TajOS-1.3.2-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk, without an ISO. Keep the disk in normal writable mode, and avoid restoring old snapshots if you want recent saves to survive. Do not attach a second TajData disk.
+For a fresh VM, download **TajOS-1.4-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk and keep it in normal writable mode. Restoring old snapshots also restores the disk to its earlier state.
 
 For an existing VM containing saved data, prefer upgrading its ISO and retaining its existing data disk. See [storage setup](STORAGE.md).
 
@@ -101,7 +106,7 @@ Previous releases remain available and are not overwritten.
 
 ### Persistent documents and spreadsheets
 
-TajOS does not automatically format or write arbitrary PC drives. See [STORAGE.md](STORAGE.md) for setup, boundaries and a safe test using the included `TajPartition.img`. Save in TajWrite or TajSheets with Ctrl+S; `storage` reports whether saves are persistent. New v2 disks hold 64 files of up to 4060 bytes each; settings auto-save on v2 disks, and Ctrl+S in Notes (or `settings save` in Terminal) saves notes explicitly. Old v1 disks retain their original 12-file format. Use `disks` and `fatmount N` to browse supported FAT volumes. TajOS never installs or formats arbitrary drives. The boot image remains 1,474,560 bytes; the separate writable data disk is 1 MiB.
+Save in TajWrite or TajSheets with Ctrl+S. Notes auto-save on writable TajData disks, and settings auto-save on TajData v2. Run `storage` in Terminal to see whether a prepared disk is attached. TajData v2 holds 64 files of up to 4060 bytes each. Old v1 disks retain their original 12-file format. See [STORAGE.md](STORAGE.md) for storage setup and FAT volume access.
 
 ## Build and test
 

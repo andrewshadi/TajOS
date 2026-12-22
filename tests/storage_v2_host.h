@@ -30,6 +30,15 @@ static void test_storage_v2(void){
  assert(theme==1&&wallpaper==2&&clock_12h==0&&eq(note,"Old"));
  assert(smooth_edges&&boot_sound&&boot_splash&&desktop_icons&&!pointer_fast);
  int prev_ready=disk_ready;disk_ready=0;prefs_auto_save();assert(eq(prefs_status,"RAM only - attach writable TajData"));disk_ready=prev_ready;
+ /* The v1 standalone format has its own note sector after the 12 office files. */
+ memset(mock_disk,0,sizeof mock_disk);memcpy(mock_disk,"TJSD\1\14",6);
+ u8 *saved_note=mock_disk+97*512;
+ memcpy(saved_note,"TJN1",4);memcpy(saved_note+8,"Legacy",7);
+ fs_put32(saved_note+4,fs_hash_bytes(saved_note+8,128));
+ fs_init();prefs_load();assert(note_saved&&eq(note,"Legacy"));
+ note_key('!');fs_init();prefs_load();assert(note_saved&&eq(note,"Legacy!"));
+ command("rm note.txt");fs_init();prefs_load();assert(!note[0]);
+ puts("PASS: standalone v1 Notes restore, autosave and deletion");
  puts("PASS: automatic preferences save preserves previously saved notes");
  puts("PASS: 64-file TajFS, interrupted writes, delete tombstones, corrupt-copy recovery and saved settings");
 }

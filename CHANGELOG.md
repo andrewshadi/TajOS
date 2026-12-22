@@ -1,3 +1,9 @@
+# TajOS 1.4
+
+- Notes auto-save on writable TajData disks, including edits and deletion from Terminal.
+- Existing notes on TajData v2 and standalone v1 disks remain readable.
+- The bootable VirtualBox disk includes a prepared TajData v2 partition.
+
 # TajOS 1.3.2 - Persistent Settings
 
 - Save settings automatically on writable TajData v2, including themes, wallpapers, clock format and system options.

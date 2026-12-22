@@ -9,6 +9,8 @@
 #define FS_MAGIC 0x31464a54u
 #define FS_MARK 0x44534a54u
 #define FS_SECTORS 2048
+#define FS_LEGACY_NOTE_SECTOR (1+FS_LEGACY_SLOTS*8)
+#define FS_LEGACY_NOTE_MAGIC 0x314e4a54u
 struct taj_file {u32 magic,checksum;u16 size;u8 kind,reserved;char name[24];u8 data[FS_CAP];};
 typedef char fs_size_check[sizeof(struct taj_file)==4096?1:-1];
 static struct taj_file files[FS_SLOTS];
@@ -47,6 +49,25 @@ static int sector_io(u32 lba,void*buf,int write){
 static int fs_marked(void){u32 base;return fs_drive>=0&&fs_locate(fs_drive,&base,0)==fs_version&&base==fs_base;}
 static u32 fs_hash_bytes(const void*buf,unsigned n){const u8*p=buf;u32 h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;}
 static void fs_put32(u8*p,u32 n){for(int i=0;i<4;i++)p[i]=n>>(8*i);}
+/* Preserve notes written by the earlier standalone TajData v1 build. */
+static int fs_load_legacy_note(char text[128]){
+ u8 record[512];
+ if(!sector_io(FS_LEGACY_NOTE_SECTOR,record,0))return 0;
+ if(fs_le32(record)!=FS_LEGACY_NOTE_MAGIC){text[0]=0;return 1;}
+ if(record[135]||fs_le32(record+4)!=fs_hash_bytes(record+8,128))return 0;
+ fs_copy(text,record+8,128);
+ return 1;
+}
+static int fs_save_legacy_note(const char text[128]){
+ if(fs_fault||!fs_marked())return 0;
+ u8 record[512];fs_zero(record,sizeof record);
+ for(int i=0;text[i];i++)record[8+i]=text[i];
+ fs_put32(record,FS_LEGACY_NOTE_MAGIC);
+ fs_put32(record+4,fs_hash_bytes(record+8,128));
+ if(sector_io(FS_LEGACY_NOTE_SECTOR,record,1))return 2;
+ fs_fault=1;
+ return 0;
+}
 /* Version 2 uses two independent 9-sector records per slot: 8 data sectors
  * and a final commit sector with generation + full-record checksum. */
 static u32 fs_record_lba(int slot,int bank){return 1+(bank*FS_BANK_SLOTS+slot)*9;}

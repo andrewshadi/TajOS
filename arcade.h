@@ -69,7 +69,7 @@ static void boot_art(int stage){
  rect(0,0,W,H,INK);disc(x,y-45,42,TEAL);disc(x+13,y-56,15,SUN);sail(x,y-68,43);
  for(int i=0;i<3;i++)rect(x-36+i*8,y-15+i*4,72-i*16,1,ICE);
  for(int i=0;i<5;i++)glyph_large(x-57+i*24,y+9,"TajOS"[i],LIGHT,4);
- text(x-48,y+57,"1.3.2 / Daybreak",ICE);
+ text(x-48,y+57,"1.4 / Daybreak",ICE);
  for(int i=0;i<4;i++)rect(x-58+i*30,y+81,26,3,i<=stage?GOLD:DEEP);
 }
 #ifndef TAJ_HOST_TEST
