@@ -1,3 +1,8 @@
+# TajOS 1.4.1
+
+- Prepare a spare IDE or compatible AHCI hard disk inside TajOS from TajFiles or Terminal.
+- Copy saved RAM files and the active note to the new TajData volume.
+
 # TajOS 1.4
 
 - Notes auto-save on writable TajData disks, including edits and deletion from Terminal.

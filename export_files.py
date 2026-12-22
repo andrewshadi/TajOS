@@ -56,7 +56,8 @@ def main():
     p.add_argument('image', type=Path, nargs='?', default=Path('TajData.img'))
     p.add_argument('output', type=Path, nargs='?', default=Path('TajExport'))
     a = p.parse_args()
-    found = list(records(a.image.read_bytes()))
+    with a.image.open('rb') as image:
+        found = list(records(image.read(2048*512)))
     a.output.mkdir(exist_ok=False)
     for name, data in found:
         with (a.output/name).open('xb') as f:

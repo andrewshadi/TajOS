@@ -1,4 +1,4 @@
-# TajOS 1.4
+# TajOS 1.4.1
 
 **An independent graphical x86 operating system on a 1.44 MB floppy.**
 
@@ -13,6 +13,11 @@ TajOS is written in freestanding C and GNU assembly, with human-directed AI-assi
 ![Beacon](screenshots/1.3.1-day-beacon.png)
 
 *Images are rendered by the actual GUI code in a host test harness, not live VirtualBox captures.*
+
+## New in 1.4.1
+
+- TajFiles includes **Set Up Disk** for a spare, empty IDE or compatible AHCI drive. Use it after booting from CD, floppy or BIOS USB on a supported PC, or with an empty virtual hard disk attached to a VM.
+- Setup saves documents and spreadsheets already saved in RAM, plus the current note. Use the same drive on later boots to reopen them.
 
 ## New in 1.4
 
@@ -79,11 +84,11 @@ No native UEFI, NVMe, Wi-Fi, xHCI or full USB device stack. AHCI support is limi
 
 For upgrades, extract into a new folder and keep a backup of your existing `TajData.img`.
 
-Download **TajOS-1.4.zip** or **TajOS-1.4.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. QEMU users can run `sh run.sh` in the extracted directory. An ISO-only boot keeps saves in RAM until a TajData disk is attached.
+Download **TajOS-1.4.1.zip** or **TajOS-1.4.1.iso** from Releases. The ZIP contains `TajOS.iso`, `TajOS.img`, source, SDK, a prepared blank TajData v2 disk, and a blank partition test image. QEMU users can run `sh run.sh` in the extracted directory. For an empty hard drive, open **TajFiles → Set Up Disk** and follow the on-screen instructions.
 
 ### VirtualBox with persistent storage
 
-For a fresh VM, download **TajOS-1.4-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk and keep it in normal writable mode. Restoring old snapshots also restores the disk to its earlier state.
+For a fresh VM, download **TajOS-1.4.1-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk and keep it in normal writable mode. Restoring old snapshots also restores the disk to its earlier state.
 
 If you already boot the ISO in VirtualBox and your attached disk is blank, use the [VDI preparation helper](STORAGE.md#prepare-a-blank-disk-in-an-existing-virtualbox-vm) to add persistent storage to that VM.
 

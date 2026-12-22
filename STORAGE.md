@@ -1,10 +1,20 @@
-# TajOS 1.4 persistent storage
+# TajOS 1.4.1 persistent storage
 
 TajOS boots independently from the 1.44 MB image or ISO. A separate 1 MiB prepared TajData disk provides real persistence; without it, saves are RAM-only. The OS does not install itself to or format arbitrary drives.
 
+## Set up a spare drive inside TajOS
+
+1. On a BIOS-era PC, boot TajOS from CD, floppy or a BIOS-bootable USB drive. For a VM, boot the ISO with an empty writable virtual hard disk attached. TajData can use a detected IDE disk or a compatible BIOS-configured AHCI SATA disk with 512-byte logical sectors.
+2. Open **TajFiles → Set Up Disk** or run `storage setup` in Terminal. Identify the spare drive by port and size. Enter `storage setup N CONFIRM`, using the number shown for that drive.
+3. Run `storage` to check that TajData is active. Notes auto-save. In TajWrite or TajSheets, press Ctrl+S. Keep the same disk attached when you reboot.
+
+Setup checks the first and last accessible MiB of the selected drive for existing data and reserves the first MiB for TajData. Use a spare drive. A disk with a partition table or other data in either checked region is refused. The installer writes a TajData marker and leaves the rest of the drive outside that region untouched. Any existing RAM saves and the current note are copied to the prepared disk when setup succeeds.
+
+For a disk already used by another OS, the separate MBR partition option below requires a reserved, empty type-DA partition. Physical-PC testing remains unverified. NVMe and UEFI-only boot are outside the supported hardware scope.
+
 ## Fresh VirtualBox VM (recommended)
 
-Download the official `TajOS-1.4-VM.vdi` release asset, select it as the VM's existing normal writable hard disk, use BIOS rather than EFI, and boot from the hard disk without an ISO. Its 1 MiB TajData v2 partition is prepared already. Do not attach another marked TajData disk. Use PS/2 input and IDE or compatible SATA/AHCI storage. Try a theme or wallpaper change, shut down, then boot again. Settings should report restored preferences. VirtualBox snapshots or immutable disks can discard changes.
+Download the official `TajOS-1.4.1-VM.vdi` release asset, select it as the VM's existing normal writable hard disk, use BIOS rather than EFI, and boot from the hard disk without an ISO. Its 1 MiB TajData v2 partition is prepared already. Do not attach another marked TajData disk. Use PS/2 input and IDE or compatible SATA/AHCI storage. Try a theme or wallpaper change, shut down, then boot again. Settings should report restored preferences. VirtualBox snapshots or immutable disks can discard changes.
 
 If you already have a TajData disk with valuable files, keep it backed up and use the updated ISO with that disk instead.
 
@@ -20,7 +30,7 @@ The helper checks that the VDI is empty, keeps its VirtualBox disk ID, and saves
 
 ## Safe VM setup
 
-1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.4-Data.img` separately).
+1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.4.1-Data.img` separately).
 2. For QEMU run `sh run.sh` from the extracted directory. For VirtualBox, shut down the VM, detach valuable disks without deleting them, and convert the raw disk: `VBoxManage convertfromraw TajData.img TajData-test.vdi --format VDI`. Attach the VDI to a disposable VM as an IDE or SATA/AHCI hard disk. Use legacy BIOS and PS/2 input; boot the TajOS ISO or floppy separately.
 3. Open Terminal (F1); enter `disks` and `storage`. A prepared disk should report format v2 and 64 slots.
 4. In TajWrite or TajSheets, press Ctrl+S. In TajFiles use the arrows or Up/Down buttons to scroll and open, rename or delete files. Delete requires a second click. The maximum is 4060 bytes per file; TajWrite's editing limit is 4000 characters.
@@ -37,7 +47,7 @@ Legacy TajFS v1 disks retain 12 slots and their original non-atomic save format.
 
 ## Optional MBR partition test
 
-The release ZIP includes `TajPartition.img`, a synthetic 4 MiB disk with a blank 1 MiB type-DA partition at LBA 2048. You can create another using `python3 make_data_disk.py --partition NewPartition.img`. Attach it instead of the marked TajData image. Enter `storage init CONFIRM` to initialize the blank partition. It refuses marked/ambiguous drives, overlapping/protective GPT MBRs, nonzero reserved regions, unmarked whole disks and saved RAM office files. The partition table and neighboring sectors are not modified.
+The release ZIP includes `TajPartition.img`, a synthetic 4 MiB disk with a blank 1 MiB type-DA partition at LBA 2048. You can create another using `python3 make_data_disk.py --partition NewPartition.img`. Attach it instead of the marked TajData image. Enter `storage init CONFIRM` to initialize the blank partition. This command requires one eligible partition and no saved RAM office files. It checks the partition table and writes only within the reserved partition.
 
 ## Driver scope and FAT volumes
 

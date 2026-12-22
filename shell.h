@@ -27,10 +27,40 @@ static void cpu_details(char brand[49],char hyper[13],u32 *logical,u32 *features
 #endif
 }
 static void tajfetch(void){char cpu[13],brand[49],hyper[13],up[16];u32 logical,features;get_cpu(cpu);cpu_details(brand,hyper,&logical,&features);timer_text(up,ticks);
- puts("TTTTTTT  TAJOS 1.4 / x86\n   T     CPU vendor: ");puts(cpu);puts("\n   T     CPU: ");char *p=brand;while(*p==' ')p++;puts(*p?p:cpu);puts("\n   T     Logical CPUs (CPUID): ");unsigned_number(logical);puts("\n         CPU features:");if(features&(1u<<25))puts(" SSE");if(features&(1u<<26))puts(" SSE2");if(features&(1u<<4))puts(" TSC");puts("\n         VM: ");puts(hyper[0]?hyper:"not reported");puts("\n         Display: ");unsigned_number(W*video_scale);putc('x');unsigned_number(H*video_scale);puts("\n         BIOS RAM: ");unsigned kb=bios_memory();if(kb){unsigned_number(kb/1024);puts(" MiB (BIOS estimate)");}else puts("unknown");puts("\n         Uptime: ");puts(up);puts("\n         Theme: ");puts(theme_names[theme]);puts("\n         Kernel threads: 3\n        Shell: TajShell\n");}
+ puts("TTTTTTT  TAJOS 1.4.1 / x86\n   T     CPU vendor: ");puts(cpu);puts("\n   T     CPU: ");char *p=brand;while(*p==' ')p++;puts(*p?p:cpu);puts("\n   T     Logical CPUs (CPUID): ");unsigned_number(logical);puts("\n         CPU features:");if(features&(1u<<25))puts(" SSE");if(features&(1u<<26))puts(" SSE2");if(features&(1u<<4))puts(" TSC");puts("\n         VM: ");puts(hyper[0]?hyper:"not reported");puts("\n         Display: ");unsigned_number(W*video_scale);putc('x');unsigned_number(H*video_scale);puts("\n         BIOS RAM: ");unsigned kb=bios_memory();if(kb){unsigned_number(kb/1024);puts(" MiB (BIOS estimate)");}else puts("unknown");puts("\n         Uptime: ");puts(up);puts("\n         Theme: ");puts(theme_names[theme]);puts("\n         Kernel threads: 3\n        Shell: TajShell\n");}
+static int list_disks(void){
+ int count=0;
+ for(int i=0;i<BLOCK_COUNT;i++)if(block_capacity[i]){
+  count++;number(i);puts(": ");puts(block_name(i));puts(" / MiB ");number(block_capacity[i]/2048);
+  if(i==fs_drive)puts(" / TajData");
+  putc('\n');
+ }
+ return count;
+}
+static void storage_setup(const char *args){
+ if(disk_ready){puts("TajData is already attached. Run storage.\n");return;}
+ if(fs_ambiguous){puts("Multiple TajData disks. Attach one and reboot.\n");return;}
+ int drive;
+ if(!parse(&args,&drive)||!eq(args," CONFIRM")){
+  if(!list_disks()){puts("No supported IDE or AHCI disk found.\n");return;}
+  puts("Choose a spare, empty disk from the list.\n");
+  puts("TajData reserves the first MiB of that disk.\n");
+  puts("Enter: storage setup N CONFIRM\n");
+  return;
+ }
+ switch(fs_setup_disk(drive)){
+ case FS_SETUP_UNAVAILABLE:puts("No usable disk at that number. Run disks.\n");break;
+ case FS_SETUP_OCCUPIED:puts("Could not verify empty disk start and end.\n");break;
+ case FS_SETUP_IO:puts("TajData marker write or verification failed.\n");break;
+ case FS_SETUP_FILES_PENDING:puts("Disk write failed. Some files are still in RAM.\n");break;
+ case FS_SETUP_READY:
+  puts(note_save()==2?"TajData ready. Saves persist on disk.\n":"TajData initialized. Note save failed.\n");
+  break;
+ }
+}
 static void command(const char*s){while(*s==' ')s++;if(!*s)return;
- if(eq(s,"help")){puts("SYSTEM: tajfetch date uptime uname ps perf bootinfo\n        worker start|stop | paging [on]\nAPPS:   apps open NAME theme [NAME] wallpaper [NAME] desktop\nFILES:  files storage disks fatmount [N] fatls [PATH]\n        storage init CONFIRM (empty DA partition)\n        settings save (notes/theme/wallpaper)\n        fatimport NAME.TXT | fatrun NAME.TJB\n        fatcat PATH | fatrename OLD.TXT NEW.TXT\n        fatcopy SOURCE NEW.TXT\n        fatexport NAME.TXT (marked demo disk)\n        native NAME.TNA [INPUT]\nAUDIO:  beep | audio test | play NAME.WAV | soundoff\nHW:     lspci | usbmount | usbinfo | mouseinfo\nSHELL:  clear echo calc history help\nNOTES:  write TEXT read ls cat note.txt\n        wc note.txt rm\nNET:    netinfo | dns HOST | ping HOST\nPOWER:  shutdown reboot halt\nUp/Down history | PgUp/PgDn scrollback\nSuper / Alt+Space launcher | Alt+Tab switch\nF9: keyboard pointer | F10: show desktop\n");}
- else if(eq(s,"about")||eq(s,"version")||eq(s,"uname"))puts("TajOS 1.4 i386 / custom BIOS kernel\n");
+ if(eq(s,"help")){puts("SYSTEM: tajfetch date uptime uname ps perf bootinfo\n        worker start|stop | paging [on]\nAPPS:   apps open NAME theme [NAME] wallpaper [NAME] desktop\nFILES:  files storage disks fatmount [N] fatls [PATH]\n        storage setup (spare empty disk)\n        storage init CONFIRM (empty DA partition)\n        settings save (notes/theme/wallpaper)\n        fatimport NAME.TXT | fatrun NAME.TJB\n        fatcat PATH | fatrename OLD.TXT NEW.TXT\n        fatcopy SOURCE NEW.TXT\n        fatexport NAME.TXT (marked demo disk)\n        native NAME.TNA [INPUT]\nAUDIO:  beep | audio test | play NAME.WAV | soundoff\nHW:     lspci | usbmount | usbinfo | mouseinfo\nSHELL:  clear echo calc history help\nNOTES:  write TEXT read ls cat note.txt\n        wc note.txt rm\nNET:    netinfo | dns HOST | ping HOST\nPOWER:  shutdown reboot halt\nUp/Down history | PgUp/PgDn scrollback\nSuper / Alt+Space launcher | Alt+Tab switch\nF9: keyboard pointer | F10: show desktop\n");}
+ else if(eq(s,"about")||eq(s,"version")||eq(s,"uname"))puts("TajOS 1.4.1 i386 / custom BIOS kernel\n");
  else if(eq(s,"bootinfo")){puts("Two-stage BIOS loader; kernel load address: 1 MiB\nKernel capacity: 1472000 bytes\n");
 #ifndef TAJ_HOST_TEST
  puts("Checksum verified; kernel loaded (sector padded): ");unsigned_number(*(volatile u32*)0x5204);puts(" bytes\n");
@@ -68,7 +98,9 @@ static void command(const char*s){while(*s==' ')s++;if(!*s)return;
  else if(starts(s,"play "))audio_file(s+5);
  else if(eq(s,"soundoff")){ac_stop();tone_stop();puts("PC speaker off.\n");}
  else if(eq(s,"storage")){if(disk_ready){puts(fs_drive<4?(fs_base?"TajData: persistent ATA partition, LBA ":"TajData: dedicated persistent ATA disk, LBA "):(fs_base?"TajData: persistent AHCI partition, LBA ":"TajData: dedicated persistent AHCI disk, LBA "));number(fs_base);putc('\n');puts(block_name(fs_drive));puts(" / format v");number(fs_version);puts(" / slots ");number(fs_limit);if(fs_fault)puts(" / WRITE FAULT: reboot");putc('\n');}else puts(fs_ambiguous?"TajData: multiple marked disks; RAM only.\n":"TajData: RAM only. No prepared storage.\n");}
- else if(eq(s,"disks")){for(int i=0;i<BLOCK_COUNT;i++)if(block_capacity[i]){number(i);puts(": ");puts(block_name(i));puts(" / MiB ");number(block_capacity[i]/2048);if(i==fs_drive)puts(" / TajData");putc('\n');}puts("Only explicitly marked disks are writable.\n");}
+ else if(eq(s,"disks")){list_disks();puts("Only explicitly marked disks are writable.\n");}
+ else if(eq(s,"storage setup"))storage_setup("");
+ else if(starts(s,"storage setup "))storage_setup(s+14);
  else if(eq(s,"settings save"))prefs_save();
  else if(eq(s,"settings status")){puts(prefs_status);puts("\nTheme: ");puts(theme_names[theme]);puts("\nWallpaper: ");puts(wallpaper_names[wallpaper]);puts(smooth_edges?"\nSmooth: On\n":"\nSmooth: Off\n");}
  else if(eq(s,"storage init"))puts("Requires a blank MBR type DA partition.\nBack up disk first. No RAM files allowed.\nTo initialize: storage init CONFIRM\n");

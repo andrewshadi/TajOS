@@ -58,7 +58,7 @@ static char decode(u8 s){static u8 lshift,rshift,caps,ext,ctrl,alt,super_down,f1
 static void spaces(const char**p){while(**p==' ')(*p)++;}
 static int parse(const char**p,int*v){spaces(p);int sign=1,n=0,d=0;if(**p=='-'){sign=-1;(*p)++;}while(**p>='0'&&**p<='9'){if(n>1000)return 0;n=n*10+*(*p)++-'0';d++;}if(!d||n>10000)return 0;*v=n*sign;return 1;}
 static void calc(const char*p){int a,b,r;char op;if(!parse(&p,&a))goto bad;spaces(&p);if(!*p)goto bad;op=*p++;if(!parse(&p,&b))goto bad;spaces(&p);if(*p)goto bad;switch(op){case '+':r=a+b;break;case '-':r=a-b;break;case '*':r=a*b;break;case '/':if(!b){puts("Division by zero.\n");return;}r=a/b;break;default:goto bad;}number(r);putc('\n');return;bad:puts("Usage: calc 12 * 5 (integers -10000 to 10000)\n");}
-static void banner(void){puts("\n  T A J O S   /   1.4\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
+static void banner(void){puts("\n  T A J O S   /   1.4.1\n  -------------------------\n  A tiny operating system built from scratch.\n  Type help to explore.\n\n");}
 static void halt(void){for(;;)__asm__ volatile("cli; hlt");}
 static void command(const char*s);
 static int power_open, power_requested;
@@ -171,7 +171,7 @@ static void note_key(char c){
 #ifndef TAJ_HOST_TEST
 static void panic_hex(u32 n){for(int j=28;j>=0;j-=4)serial_char("0123456789ABCDEF"[(n>>j)&15]);}
 static void panic_field(int y,const char*label,u32 n){char hex[9];for(int i=0;i<8;i++)hex[i]="0123456789ABCDEF"[(n>>(28-i*4))&15];hex[8]=0;text(20,y,label,UI_TEXT);text(190,y,hex,15);}
-void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);u32 cr2=0;if(f[0]==14)__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_char(' ');panic_hex(cr2);serial_char('\r');serial_char('\n');if(video_ready){rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT / 1.4",11);panic_field(46,"Vector (hex):",f[0]);panic_field(60,"Error code (hex):",f[1]);panic_field(74,"Instruction EIP:",f[2]);if(f[0]==14)panic_field(88,"Page address CR2:",cr2);text(20,110,"Photograph this screen and report PC / VM model.",UI_TEXT);text(20,126,"Kernel halted. Restart the machine.",UI_TEXT);last_theme=-1;flush_frame();}halt();}
+void exception_panic(const u32 *f){clip_on=0;serial_line("TAJ_KERNEL_FAULT");serial_char('V');panic_hex(f[0]);serial_char(' ');panic_hex(f[1]);serial_char(' ');panic_hex(f[2]);u32 cr2=0;if(f[0]==14)__asm__ volatile("mov %%cr2,%0":"=r"(cr2));serial_char(' ');panic_hex(cr2);serial_char('\r');serial_char('\n');if(video_ready){rect(0,0,W,H,19);text(20,24,"TAJOS KERNEL FAULT / 1.4.1",11);panic_field(46,"Vector (hex):",f[0]);panic_field(60,"Error code (hex):",f[1]);panic_field(74,"Instruction EIP:",f[2]);if(f[0]==14)panic_field(88,"Page address CR2:",cr2);text(20,110,"Photograph this screen and report PC / VM model.",UI_TEXT);text(20,126,"Kernel halted. Restart the machine.",UI_TEXT);last_theme=-1;flush_frame();}halt();}
 #endif
 static void shutdown(void){clip_on=0;power_requested=1;
 #ifndef TAJ_HOST_TEST
@@ -228,7 +228,7 @@ static void draw(void){
  type_begin();apply_theme();
  int full=app&&windows[app].maximized==2;
  if(!full){wallpaper_draw();
- rect(0,0,W,17,NAVY);rect(0,16,W,1,LIGHT);sail(12,2,10);text(24,3,"TajOS 1.4",LIGHT);
+ rect(0,0,W,17,NAVY);rect(0,16,W,1,LIGHT);sail(12,2,10);text(24,3,"TajOS 1.4.1",LIGHT);
  text(112,3,disk_ready?(fs_fault?"Disk error":"TajData"):"RAM only",ICE);
  button(W-300,1,67,"Power");char day[16];date_text(day);text(W-70,3,day,LIGHT);
  text(W-219,3,video_scale==1?"Native 1x":smooth_edges?"Smooth 2x":"Sharp 2x",MIST);

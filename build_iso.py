@@ -26,7 +26,7 @@ def directory(extent,size,name,flags=0):
 def path_table(big=False):
     return bytes([1,0])+(b32(ROOT)+b16(1) if big else p32(ROOT)+p16(1))+b'\0\0'
 
-pvd=bytearray(S);pvd[:7]=b'\x01CD001\x01';pvd[8:40]=b'TAJOS'.ljust(32,b' ');pvd[40:72]=b'TAJOS_14'.ljust(32,b' ');pvd[80:88]=both32(TOTAL);pvd[120:124]=both16(1);pvd[124:128]=both16(1);pvd[128:132]=both16(S);pvd[132:140]=both32(10);pvd[140:144]=p32(L);pvd[148:152]=b32(M);pvd[156:190]=directory(ROOT,S,b'\0',2)
+pvd=bytearray(S);pvd[:7]=b'\x01CD001\x01';pvd[8:40]=b'TAJOS'.ljust(32,b' ');pvd[40:72]=b'TAJOS_141'.ljust(32,b' ');pvd[80:88]=both32(TOTAL);pvd[120:124]=both16(1);pvd[124:128]=both16(1);pvd[128:132]=both16(S);pvd[132:140]=both32(10);pvd[140:144]=p32(L);pvd[148:152]=b32(M);pvd[156:190]=directory(ROOT,S,b'\0',2)
 for i,n in [(190,128),(318,128),(446,128),(574,128),(702,37),(739,37),(776,37)]:pvd[i:i+n]=b' '*n
 for i in [813,830,847,864]:pvd[i:i+17]=b'2026121400000000\x00'
 pvd[881]=1;sector(16,pvd)

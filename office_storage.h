@@ -97,15 +97,25 @@ static void fs_init(void){
  if(fs_version==1){fs_limit=FS_LEGACY_SLOTS;for(int i=0;i<fs_limit;i++){int ok=1;for(int j=0;j<8;j++)if(!sector_io(1+i*8+j,(u8*)&files[i]+j*512,0)){ok=0;fs_fault=1;break;}if(!ok||!fs_valid(&files[i]))fs_zero(&files[i],sizeof files[i]);}}
  else {for(int i=0;i<FS_SLOTS;i++)fs_load_slot(i,&files[i]);fs_load_slot(FS_PREF_SLOT,&fs_preferences);}
 }
-/* Opt-in only. Refuse ambiguous targets, marked disks, or saved RAM files.
- * An unmarked whole disk is never initialized. */
+static int fs_region_blank(int drive,u32 start,u32 sectors){
+ u8 sector[512];
+ for(u32 i=0;i<sectors;i++){
+  if(!block_io(drive,start+i,sector,0))return 0;
+  for(unsigned j=0;j<sizeof sector;j++)if(sector[j])return 0;
+ }
+ return 1;
+}
+static int fs_write_marker(int drive,u32 lba){
+ u8 sector[512];fs_zero(sector,sizeof sector);
+ sector[0]='T';sector[1]='J';sector[2]='S';sector[3]='D';sector[4]=2;sector[5]=FS_SLOTS;
+ return block_io(drive,lba,sector,1);
+}
+/* Partition initialization keeps the existing opt-in and empty-file checks. */
 static int fs_prepare(void){
  if(disk_ready||fs_ambiguous)return 0;for(int i=0;i<FS_SLOTS;i++)if(files[i].magic)return 0;
- int drive=-1;u32 base=0;u8 b[512];for(int d=0;d<BLOCK_COUNT;d++){u32 at;if(fs_locate(d,&at,1)!=3||!at)continue;if(drive>=0)return 0;drive=d;base=at;}
- if(drive<0)return 0;
- for(u32 i=0;i<FS_SECTORS;i++){if(!block_io(drive,base+i,b,0))return 0;for(int j=0;j<512;j++)if(b[j])return 0;}
- fs_zero(b,512);b[0]='T';b[1]='J';b[2]='S';b[3]='D';b[4]=2;b[5]=FS_SLOTS;
- if(!block_io(drive,base,b,1))return 0;fs_init();return disk_ready&&fs_drive==drive&&fs_base==base;
+ int drive=-1;u32 base=0;for(int d=0;d<BLOCK_COUNT;d++){u32 at;if(fs_locate(d,&at,1)!=3||!at)continue;if(drive>=0)return 0;drive=d;base=at;}
+ if(drive<0||!fs_region_blank(drive,base,FS_SECTORS)||!fs_write_marker(drive,base))return 0;
+ fs_init();return disk_ready&&fs_drive==drive&&fs_base==base;
 }
 static int fs_commit_record(int slot,const struct taj_file*f){
  if(fs_fault||!fs_marked())return 0;
@@ -114,6 +124,34 @@ static int fs_commit_record(int slot,const struct taj_file*f){
  for(int j=0;j<8;j++)if(!sector_io(lba+j,(void*)((const u8*)f+j*512),1)){fs_fault=1;return 0;}
  if(!sector_io(lba+8,meta,1)){fs_fault=1;return 0;}
  fs_bank[slot]=bank;fs_generation[slot]=g;return 2;
+}
+enum fs_setup_result { FS_SETUP_UNAVAILABLE, FS_SETUP_OCCUPIED, FS_SETUP_IO,
+ FS_SETUP_FILES_PENDING, FS_SETUP_READY };
+
+/* This claims the first MiB of an explicitly selected spare drive. The tail
+ * check also rejects partition metadata such as a backup GPT header. */
+static enum fs_setup_result fs_setup_disk(int drive){
+ if(disk_ready||fs_ambiguous||drive<0||drive>=BLOCK_COUNT)return FS_SETUP_UNAVAILABLE;
+ u32 capacity=block_capacity[drive];
+ if(capacity<FS_SECTORS)return FS_SETUP_UNAVAILABLE;
+ u32 tail=capacity>2*FS_SECTORS?capacity-FS_SECTORS:FS_SECTORS;
+ if(!fs_region_blank(drive,0,FS_SECTORS)||!fs_region_blank(drive,tail,capacity-tail))
+  return FS_SETUP_OCCUPIED;
+ u32 base;
+ if(!fs_write_marker(drive,0)||fs_locate(drive,&base,0)!=2||base)return FS_SETUP_IO;
+
+ /* Keep RAM files accessible until each record has committed. */
+ fs_drive=drive;
+ fs_capacity=capacity;
+ fs_base=0;
+ fs_version=2;
+ fs_limit=FS_SLOTS;
+ disk_ready=1;
+ for(int i=0;i<fs_limit;i++)if(files[i].magic&&fs_commit_record(i,&files[i])!=2){
+  fs_fault=1;
+  return FS_SETUP_FILES_PENDING;
+ }
+ return FS_SETUP_READY;
 }
 static int fs_commit(int slot){
  if(!disk_ready)return 1;

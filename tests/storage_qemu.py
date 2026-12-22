@@ -23,12 +23,12 @@ def boot(image, disk, import_disk, bus, second, folder):
                   '-drive', f'file={import_disk},format=raw,if=none,id=import,snapshot=on',
                   '-device', 'ide-hd,bus=sata.1,drive=import']
         expected = b'dedicated persistent AHCI disk'
-        drive_id = 5
+        data_drive, import_drive = 4, 5
     else:
         drives = ['-drive', f'file={disk},format=raw,if=ide,index=2',
                   '-drive', f'file={import_disk},format=raw,if=ide,index=3,snapshot=on']
         expected = b'IDE secondary master'
-        drive_id = 3
+        data_drive, import_drive = 2, 3
     boot_drives = ['-boot','c'] if bus == 'vdi' else ['-drive',f'file={image},format=raw,if=floppy,snapshot=on','-boot','a']
     proc = subprocess.Popen([shutil.which('qemu-system-i386'), '-m','32M','-vga','std','-display','none',
         *boot_drives,*drives,'-nic','none',
@@ -77,6 +77,12 @@ def boot(image, disk, import_disk, bus, second, folder):
             command('fatcat WELCOME.TXT',b'This text was read from a real FAT32 volume')
             assert b'TAJ_KERNEL_FAULT' not in transcript
             return
+        if bus != 'vdi' and not second:
+            command('storage',b'RAM only')
+            command('storage setup',rb'storage setup N CONFIRM')
+            command('write Cold reboot note',b'RAM only')
+            command(f'storage setup {data_drive} CONFIRM',b'TajData ready. Saves persist on disk.')
+            command('ls',rb'note\.txt \(TajData\)')
         command('storage',expected)
         command('disks',b'TajData')
         if bus == 'vdi':
@@ -115,7 +121,7 @@ def boot(image, disk, import_disk, bus, second, folder):
                 command('files',rb'Document1\.txt  11 bytes')
             assert b'TAJ_KERNEL_FAULT' not in transcript
             return
-        command(f'fatmount {drive_id}',b'FAT32 mounted')
+        command(f'fatmount {import_drive}',b'FAT32 mounted')
         command('fatcat WELCOME.TXT',b'This text was read from a real FAT32 volume')
         if second:
             command('files',rb'Document1\.txt  11 bytes')
@@ -123,7 +129,6 @@ def boot(image, disk, import_disk, bus, second, folder):
             command('wallpaper',rb'\* Stars')
             command('theme',rb'\* Light')
         else:
-            command('write Cold reboot note',b'Note saved to TajData')
             command('wallpaper Stars',b'Wallpaper changed')
             command('theme Light',b'Theme changed')
             command('open TajWrite',b'Opening TajWrite')
@@ -160,7 +165,8 @@ def main():
             for second in (False,True):boot(None,disk,None,a.bus,second,folder)
             print('PASS: bootable VDI with automatic settings, saved notes and documents surviving cold restart')
             return
-        subprocess.check_call(['python3',str(ROOT/'make_data_disk.py'),str(disk)])
+        with disk.open('xb') as blank:
+            blank.truncate(4*1024*1024)
         subprocess.check_call(['python3',str(ROOT/'make_fat_disk.py'),str(import_disk)])
         if a.bus == 'usb':
             boot(a.image.resolve(),disk,import_disk,a.bus,False,folder)
@@ -169,7 +175,8 @@ def main():
         for second in (False,True):boot(a.image.resolve(),disk,import_disk,a.bus,second,folder)
         import sys
         sys.path.insert(0,str(ROOT));from export_files import records
-        assert ('Document1.txt',b'hello world') in list(records(disk.read_bytes()))
-        print(f'PASS: {a.bus} real guest save, export and cold reboot restore')
+        with disk.open('rb') as store:
+            assert ('Document1.txt',b'hello world') in list(records(store.read(2048*512)))
+        print(f'PASS: {a.bus} guest disk setup, save, export and cold reboot restore')
 
 if __name__=='__main__':main()

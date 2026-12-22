@@ -1,6 +1,27 @@
 /* Simulate a power interruption after every possible sector write. */
 static void test_storage_v2(void){
  static u8 baseline[sizeof mock_disk];
+ memset(mock_disk,0,sizeof mock_disk);fs_init();
+ assert(fs_setup_disk(-1)==FS_SETUP_UNAVAILABLE&&fs_setup_disk(1)==FS_SETUP_UNAVAILABLE);
+ assert(fs_save(0,1,"RAM draft","keep me",7)==1);
+ mock_disk[510]=0x55;mock_disk[511]=0xaa;
+ assert(fs_setup_disk(0)==FS_SETUP_OCCUPIED&&mock_disk[510]==0x55&&mock_disk[511]==0xaa);
+ mock_disk[510]=0;mock_disk[511]=0;
+ mock_disk[10*512]=0xa5;
+ assert(fs_setup_disk(0)==FS_SETUP_OCCUPIED&&mock_disk[10*512]==0xa5);
+ mock_disk[10*512]=0;
+ mock_disk[sizeof mock_disk-512]=0x47;
+ assert(fs_setup_disk(0)==FS_SETUP_OCCUPIED&&mock_disk[sizeof mock_disk-512]==0x47);
+ mock_disk[sizeof mock_disk-512]=0;
+ mock_fail_write=0;assert(fs_setup_disk(0)==FS_SETUP_IO&&!disk_ready&&fs_find("RAM draft",1)==0);
+ mock_fail_write=1;
+ assert(fs_setup_disk(0)==FS_SETUP_FILES_PENDING&&disk_ready&&fs_fault&&eq((char*)files[0].data,"keep me"));
+ mock_fail_write=-1;
+ memset(mock_disk,0,sizeof mock_disk);fs_init();
+ assert(fs_save(0,1,"RAM draft","keep me",7)==1&&fs_setup_disk(0)==FS_SETUP_READY);
+ assert(fs_setup_disk(0)==FS_SETUP_UNAVAILABLE);
+ fs_init();assert(disk_ready&&fs_version==2&&fs_find("RAM draft",1)==0&&files[0].size==7);
+ puts("PASS: guest setup preserves RAM files, rejects disk metadata and reports write failures");
  memset(mock_disk,0,sizeof mock_disk);memcpy(mock_disk,"TJSD\2\100",6);
  fs_init();assert(disk_ready&&fs_limit==64&&fs_version==2);
  assert(fs_save(0,1,"Original","old",3)==2);
