@@ -8,6 +8,16 @@ Download the official `TajOS-1.4-VM.vdi` release asset, select it as the VM's ex
 
 If you already have a TajData disk with valuable files, keep it backed up and use the updated ISO with that disk instead.
 
+## Prepare a blank disk in an existing VirtualBox VM
+
+If a VM boots the TajOS ISO and `storage` reports RAM only, a blank VDI attached to the VM can become its TajData disk. Power off the VM. On Linux with Python 3 and `qemu-utils`, run the updated helper against the attached VDI:
+
+```sh
+python3 make_data_disk.py --prepare-vdi "$HOME/VirtualBox VMs/TajOS 1.4/TajOS 1.4.vdi"
+```
+
+The helper checks that the VDI is empty, keeps its VirtualBox disk ID, and saves the original file with a `.before-tajdata` suffix. It refuses disks with allocated data. Start the same VM and run `storage` again to verify TajData v2 is active.
+
 ## Safe VM setup
 
 1. Download the release ZIP, extract it, and use the included blank `TajData.img` (or download `TajOS-1.4-Data.img` separately).

@@ -85,6 +85,8 @@ Download **TajOS-1.4.zip** or **TajOS-1.4.iso** from Releases. The ZIP contains 
 
 For a fresh VM, download **TajOS-1.4-VM.vdi** from Releases and select it as an existing virtual hard disk. Use legacy BIOS (EFI off), IDE or compatible SATA/AHCI storage, standard VGA-compatible graphics and a PS/2 mouse. Start the VM from the hard disk and keep it in normal writable mode. Restoring old snapshots also restores the disk to its earlier state.
 
+If you already boot the ISO in VirtualBox and your attached disk is blank, use the [VDI preparation helper](STORAGE.md#prepare-a-blank-disk-in-an-existing-virtualbox-vm) to add persistent storage to that VM.
+
 For an existing VM containing saved data, prefer upgrading its ISO and retaining its existing data disk. See [storage setup](STORAGE.md).
 
 ### Input compatibility and crash reporting
